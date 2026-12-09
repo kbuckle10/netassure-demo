@@ -356,6 +356,7 @@ function syntheticFindings(d,comparison){
  for(const [k,v] of Object.entries(red.mlag==="present"?d.topology?.links||{}:{})){
   if(["WARNING","CRITICAL","UNKNOWN"].includes(v))add(v,"Redundancy evidence: "+metricLabel(k),d.name,v,"NORMAL if applicable","Verify peer, member links and operational evidence; do not infer service outage.","Synthetic topology evidence");
  }
+ for(const svc of demoServiceAssessment(d))if(["WARNING","CRITICAL"].includes(svc.state))add(svc.state,"Modeled service path concern",svc.name,svc.label+" · "+svc.available+"/"+svc.paths.length+" paths available","Minimum "+svc.minAvailablePaths+" available paths","Confirm remote connectivity, shared failure domains and service probes before declaring an outage.","Explicit synthetic service dependencies");
  return out.sort((a,b)=>(demoSeverityRank[b.severity]||0)-(demoSeverityRank[a.severity]||0));
 }
 function renderSyntheticFindings(d,comparison){
@@ -419,6 +420,63 @@ function renderRedundancySummary(root,d,r){
   const card=node("article",undefined,"finding");card.append(node("h3","Spanning Tree · observed port roles"));
   if(!r.stpPorts.length)card.append(node("p","Configured; operational port evidence missing.","muted"));
   const bank=node("div",undefined,"lacp-members");for(const p of r.stpPorts){const tile=node("div",undefined,"member "+(p.state==="forwarding"?"NORMAL":p.state==="discarding"&&["alternate","backup"].includes(p.role)?"NORMAL":"UNKNOWN"));tile.append(node("strong",p.port),node("span",p.role+" · "+p.state));bank.append(tile)}card.append(bank,node("p","Alternate/discarding is a normal loop-prevention behavior; no remote endpoint or end-to-end reachability is inferred.","muted"));root.append(card);
+ }
+}
+
+
+function demoServiceAssessment(d){
+ const ports=new Map(d.ports.map(p=>[p.name,p])),groups=new Map(demoRedundancy(d).groups.map(g=>[g.name,g])),stp=new Map((d.redundancy?.stp?.ports||[]).map(p=>[p.port,p]));
+ function portState(p){
+  if(!p)return "unknown";
+  const a=demoInterfaceAssessment(p),span=stp.get(p.name);
+  if(a.admin==="down"&&a.oper==="up")return "unknown";
+  if(a.admin==="down"||["down","error-down"].includes(a.oper)||a.protocol==="down")return "unavailable";
+  if(span?.state==="discarding")return "standby";
+  if(span&&span.state!=="forwarding")return "unknown";
+  return a.admin==="up"&&a.oper==="up"&&a.protocol==="up"?"available":"unknown";
+ }
+ return (d.services||[]).map(service=>{
+  const paths=service.paths.map(path=>{
+   const resources=path.resources.map(r=>{
+    if(r.kind==="interface")return {...r,state:portState(ports.get(r.name))};
+    const g=groups.get(r.name);
+    if(!g)return {...r,state:"unknown"};
+    const members=g.members.filter(m=>m.expected),observed=members.map(m=>m.state==="Unselected"?"unavailable":m.state==="Unknown"?"unknown":portState(ports.get(m.port)));
+    const state=observed.includes("available")?"available":!observed.length||observed.includes("unknown")?"unknown":observed.includes("standby")?"standby":"unavailable";
+    return {...r,state,degraded:g.state==="WARNING"||g.state==="CRITICAL"||observed.includes("unavailable")};
+   });
+   const state=resources.some(r=>r.state==="unavailable")?"unavailable":resources.some(r=>r.state==="unknown")?"unknown":resources.some(r=>r.state==="standby")?"standby":"available";
+   return {...path,resources,state,degraded:resources.some(r=>r.degraded)};
+  });
+  const available=paths.filter(p=>p.state==="available").length,unknown=paths.filter(p=>p.state==="unknown").length,standby=paths.filter(p=>p.state==="standby").length,failed=paths.filter(p=>p.state==="unavailable").length;
+  let state="UNKNOWN",label="Insufficient path evidence";
+  if(available>=service.minAvailablePaths){
+   if(failed||paths.some(p=>p.degraded)){state="WARNING";label="Potential redundancy or capacity loss"}
+   else if(unknown){label="Available paths observed; redundancy unverified"}
+   else if(standby){label="Available path observed; standby failover unverified"}
+   else{state="NORMAL";label="Modeled local paths available"}
+  }else if(available+unknown+standby<service.minAvailablePaths){state="CRITICAL";label="Potential service impact — insufficient available paths"}
+  return {...service,paths,available,unknown,standby,failed,state,label};
+ });
+}
+function renderDemoServices(d){
+ const root=$("service-impact-list"),services=demoServiceAssessment(d);
+ if(!services.length){root.replaceChildren(node("p","Service impact unknown: no explicit service-to-resource dependencies supplied.","muted"));return}
+ const totals=node("div",undefined,"finding-values health-summary");
+ for(const [state,label] of [["NORMAL","Paths available"],["WARNING","Potential degradation"],["CRITICAL","Potential impact"],["UNKNOWN","Unverified"]])totals.append(metric(label,services.filter(s=>s.state===state).length,state));
+ root.replaceChildren(totals);
+ for(const service of services){
+  const card=node("article",undefined,"finding "+service.state);card.append(node("h3",service.name+" · "+service.label),node("p",service.available+"/"+service.paths.length+" modeled paths available; minimum "+service.minAvailablePaths+" · End-to-end service unverified.","muted"));
+  const paths=node("div",undefined,"service-path-grid");
+  for(const path of service.paths){
+   const cls=({available:"NORMAL",unavailable:"CRITICAL",standby:"WARNING",unknown:"UNKNOWN"})[path.state],tile=node("div",undefined,"service-path "+cls);
+   tile.append(node("strong",path.name+" · "+path.state.toUpperCase()));
+   for(const r of path.resources){
+    const row=node("div",undefined,"service-resource"),button=node(r.kind==="interface"?"button":"span",r.name);if(r.kind==="interface"){button.type="button";button.addEventListener("click",()=>openPort(r.name))}
+    row.append(button,node("span",r.state," "+({available:"NORMAL",unavailable:"CRITICAL",standby:"WARNING",unknown:"UNKNOWN"})[r.state]));tile.append(row);
+   }paths.append(tile);
+  }
+  card.append(paths,node("p","Local synthetic dependencies only. Shared failure domains, remote connectivity, traffic forwarding and actual customer impact require independent verification.","muted"));root.append(card);
  }
 }
 
@@ -522,6 +580,8 @@ function render(d){
  if(!d.private&&browserHistoryEnabled)renderSyntheticComparison($("findings-list"),d,comparison);
  $("health-checks").hidden=d.private;
  if(!d.private)renderDemoHealthChecks(d,comparison);
+ $("service-impact").hidden=d.private;
+ if(!d.private)renderDemoServices(d);
 
  renderPorts(d);
  const ns="http://www.w3.org/2000/svg";
@@ -802,6 +862,21 @@ function validate(data){
    if(r.stp?.ports!==undefined){
     if(!list(r.stp.ports,512)||r.stp.configured===false&&r.stp.ports.length)fail();
     const seen=new Set();for(const p of r.stp.ports){if(!obj(p)||!ports.has(p.port)||seen.has(p.port)||!["root","designated","alternate","backup","unknown"].includes(p.role)||!["forwarding","discarding","learning","disabled","unknown"].includes(p.state))fail();seen.add(p.port)}
+   }
+  }
+  if(d.services!==undefined){
+   if(!list(d.services,128))fail();const names=new Set(),groupNames=new Set((d.redundancy?.lacp?.groups||[]).map(g=>g.name));
+   for(const svc of d.services){
+    if(!obj(svc)||!str(svc.name)||names.has(svc.name)||!list(svc.paths,32)||!svc.paths.length||!Number.isInteger(svc.minAvailablePaths)||svc.minAvailablePaths<1||svc.minAvailablePaths>svc.paths.length)fail();names.add(svc.name);
+    const paths=new Set(),used=new Set();
+    for(const path of svc.paths){
+     if(!obj(path)||!str(path.name)||paths.has(path.name)||!list(path.resources,32)||!path.resources.length)fail();paths.add(path.name);
+     for(const r of path.resources){
+      if(!obj(r)||!str(r.name)||!["interface","lacp"].includes(r.kind)||!(r.kind==="interface"?ports.has(r.name):groupNames.has(r.name)))fail();
+      const physical=r.kind==="interface"?[r.name]:d.redundancy.lacp.groups.find(g=>g.name===r.name).members.map(m=>m.port);
+      for(const port of physical){if(used.has(port))fail();used.add(port)}
+     }
+    }
    }
   }
   if(d.storage!==undefined&&!percent(d.storage))fail();
