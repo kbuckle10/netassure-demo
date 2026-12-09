@@ -195,6 +195,20 @@ function compactPort(port,kind){
  if(!suffix)return port.name;
  return kind==="aggregate"?"LAG "+suffix:kind==="virtual"?"#"+suffix:suffix;
 }
+
+function demoInterfaceAssessment(p){
+ const role=p.intent?.role||"unknown",admin=p.adminStatus||"unknown",oper=p.operStatus||p.state||"unknown",protocol=p.protocolStatus||"unknown";
+ let label="State unverified",health="UNKNOWN",kind="unknown",reason="Administrative or intended state not established.";
+ if(admin==="down"&&oper==="up"){label="Conflicting state";reason="Administrative down conflicts with operational up."}
+ else if(oper==="error-down"){label="Protective error-down";health="CRITICAL";kind="fault";reason="Protective shutdown observed; confirm cause."}
+ else if(admin==="down"&&oper==="down"){label="Administratively down";kind="disabled";health=role==="active"?"CRITICAL":["unused","reserved","decommissioned"].includes(role)?"NORMAL":"UNKNOWN";reason=role==="active"?"Required active interface is disabled.":"Administrative disablement observed; availability depends on intent."}
+ else if(admin==="up"&&oper==="down"){label="Enabled / link down";kind="disconnected";health=role==="active"?"CRITICAL":["unused","reserved","decommissioned"].includes(role)?"NORMAL":"UNKNOWN";reason=role==="active"?"Required active interface is down.":role==="standby"?"Verify standby redundancy design.":"Down alone does not establish a fault."}
+ else if(admin==="up"&&oper==="up"){label="Enabled / link up";kind="up";health=protocol==="down"&&role==="active"?"CRITICAL":protocol==="up"&&role==="active"?"NORMAL":"UNKNOWN";reason=protocol==="down"?"Physical link up; protocol down.":"Link evidence does not establish end-to-end service health."}
+ else if(oper==="down"){label="Down / admin unknown";kind="unknown";}
+ else if(oper==="up"){label="Up / admin unknown";kind="up";}
+ return {role,admin,oper,protocol,label,health,kind,reason};
+}
+
 function renderPorts(device){
  const groups=new Map();
  for(const port of device.ports){
@@ -208,6 +222,12 @@ function renderPorts(device){
  const legend=node("div",undefined,"port-legend");
  legend.append(node("span","● Up","link-up"),node("span","● Down","link-down"),node("span","● Unknown state","link-unknown"),node("span","Dotted border = unknown health"),
                node("span","Link state is not a fault verdict."));
+ if(!device.private){
+ legend.append(node("span","A↓ administratively down","demo-admin-down"),node("span","L↓ enabled / link down","demo-oper-down"),node("span","E↓ protective error-down","demo-error-down"),node("span","? admin unknown","muted"));
+ const summary=node("div",undefined,"finding-values");const kinds=[["disabled","Admin down"],["disconnected","Enabled / down"],["fault","Error-down"],["up","Link up"],["unknown","Other / unknown"]];
+ for(const [kind,label] of kinds)summary.append(metric(label,device.ports.filter(p=>demoInterfaceAssessment(p).kind===kind).length));
+ legend.prepend(summary);
+ }
  const cards=sorted.map(([key,ports])=>{
   const group=node("div",undefined,"port-group"),grid=node("div",undefined,"port-bank");
   const bank=key==="25GE"?48:key==="100GE"?6:0;
@@ -234,7 +254,10 @@ function renderPorts(device){
     pair.setAttribute("aria-hidden","true");button.prepend(pair);
     button.classList.add("pair-"+Math.ceil(n/2),n%2?"odd-port":"even-port");
    }
-   button.append(node("small",link==="unknown"?"?":link));
+   if(!device.private){
+ const a=demoInterfaceAssessment(port);button.classList.add("demo-state-"+a.kind);button.title=port.name+" · "+a.label+" · role "+a.role+" · reported health "+status(port.health);button.setAttribute("aria-label",button.title);
+ button.append(node("small",({disabled:"A↓",disconnected:"L↓",fault:"E↓",up:a.admin==="unknown"?"U?":"UP",unknown:"?"})[a.kind]));
+ }else button.append(node("small",link==="unknown"?"?":link));
    button.setAttribute("aria-expanded","false");button.setAttribute("aria-controls","inspector");
    button.addEventListener("click",()=>inspect(port,button));grid.append(button);
   }
@@ -308,17 +331,19 @@ function syntheticFindings(d,comparison){
  for(const p of d.ports){
   const alarms=d.alarms.filter(a=>a.interface===p.name);
   const change=comparison?.ports.find(x=>x.name===p.name);
+  const a=demoInterfaceAssessment(p);
   const reasons=[];
+  if(a.health==="CRITICAL")reasons.push(a.reason);
   if(["CRITICAL","WARNING"].includes(p.health))reasons.push("Reported health "+p.health);
   if(p.state==="down")reasons.push("Link down");
   if(change?.delta>0)reasons.push(change.delta+" new CRC errors");
   const utilization=Math.max(p.rxMbps,p.txMbps)/p.capacityMbps*100;
   if(utilization>=90)reasons.push(utilization.toFixed(1)+"% directional utilization");
-  if(!alarms.length&&!["CRITICAL","WARNING"].includes(p.health)&&!(change?.delta>0)&&utilization<90)continue;
-  const severity=[p.health,...alarms.map(a=>a.severity),change?.delta>0||utilization>=90?"WARNING":"NORMAL"].sort((a,b)=>(demoSeverityRank[b]||0)-(demoSeverityRank[a]||0))[0];
+  if(!alarms.length&&a.health!=="CRITICAL"&&!["CRITICAL","WARNING"].includes(p.health)&&!(change?.delta>0)&&utilization<90)continue;
+  const severity=[p.health,a.health==="CRITICAL"?"CRITICAL":"NORMAL",...alarms.map(a=>a.severity),change?.delta>0||utilization>=90?"WARNING":"NORMAL"].sort((a,b)=>(demoSeverityRank[b]||0)-(demoSeverityRank[a]||0))[0];
   const title=alarms.length?"Interface alarm group":change?.delta>0?"Increasing CRC counter":utilization>=90?"High bandwidth utilization":"Interface health concern";
   const action=change?.delta>0?"Inspect both link endpoints, optics and cabling; compare subsequent CRC counters.":p.state==="down"?"Confirm intended state and remote connectivity before recovery.":utilization>=90?"Review traffic demand, capacity and sustained utilization.":"Inspect interface evidence and associated alarms.";
-  add(severity,title,p.name,[...reasons,...alarms.map(a=>a.message)].join(" · ")||"Alarm observed","Expected role and service impact unverified",action,"Synthetic interface and alarm evidence"+(change?.delta>0?" · ordered capture comparison":""),alarms,p.name);
+  add(severity,title,p.name,[...reasons,...alarms.map(a=>a.message)].join(" · ")||"Alarm observed","Role: "+a.role+" · service impact unverified",action,"Synthetic interface and alarm evidence"+(change?.delta>0?" · ordered capture comparison":""),alarms,p.name);
  }
  for(const t of d.sensors||[]){
   if(t.celsius>=t.warning)add(t.celsius>=t.critical?"CRITICAL":"WARNING","Temperature threshold exceeded",t.name,t.celsius+" °C","Warning "+t.warning+" °C; critical "+t.critical+" °C","Review cooling, airflow and sensor history.","Synthetic sensor thresholds");
@@ -571,6 +596,9 @@ function inspect(p,button){
  const close=node("button","×");close.type="button";close.className="inspector-close";close.setAttribute("aria-label","Close interface inspector");close.title="Close inspector (Escape)";close.addEventListener("click",collapse);
  const heading=node("div",undefined,"inspector-heading");heading.append(node("h3",p.name+" · Interface inspector"),close);
  const grid=node("div",undefined,"inspector-metrics");grid.append(metric("Physical state",evidence(p.physical??p.state)),metric("Protocol state",evidence(p.protocol)),metric("Assessed health",status(p.health),status(p.health)),metric("Capacity",p.capacityMbps>=1000?p.capacityMbps/1000+" Gbps":reading(p.capacityMbps," Mbps")),metric(rateLabel("Input",p.rxBasis),rate(p.rxMbps)),metric(rateLabel("Output",p.txBasis),rate(p.txMbps)),metric("CRC counter",reading(p.crc)));
+ if(!inspectedDevice?.private&&activeMode!=="private"){
+ const a=demoInterfaceAssessment(p);grid.append(metric("Administrative status",a.admin),metric("Operational status",a.oper),metric("Protocol status (explicit)",a.protocol),metric("Intended role",a.role),metric("Availability assessment",a.health,a.health),metric("Assessment reason",a.reason));
+ }
  if(p.kind){
   grid.append(metric("Physical port capability",rate(p.nominalPortMbps)),
    metric("Reported RX / TX utilization",pct(p.rxUtil)+" / "+pct(p.txUtil)),
@@ -639,6 +667,11 @@ function validate(data){
   ids.add(d.id);const ports=new Set();
   for(const p of d.ports){
    if(!obj(p)||!str(p.name)||ports.has(p.name)||!["up","down","unknown"].includes(p.state)||!healths.includes(p.health)||!num(p.capacityMbps)||p.capacityMbps===0||!num(p.rxMbps)||!num(p.txMbps)||p.rxMbps>p.capacityMbps||p.txMbps>p.capacityMbps||!Number.isSafeInteger(p.crc)||p.crc<0)fail();
+   if(p.adminStatus!==undefined&&!["up","down","unknown"].includes(p.adminStatus))fail();
+   if(p.operStatus!==undefined&&!["up","down","error-down","unknown"].includes(p.operStatus))fail();
+   if(p.protocolStatus!==undefined&&!["up","down","unknown"].includes(p.protocolStatus))fail();
+   if(p.intent!==undefined&&(!obj(p.intent)||!["active","standby","reserved","unused","decommissioned","unknown"].includes(p.intent.role)))fail();
+   if(p.operStatus!==undefined&&p.state!==(p.operStatus==="error-down"?"down":p.operStatus))fail();
    ports.add(p.name);
   }
   for(const h of d.hardware)if(!obj(h)||!str(h.name)||!healths.includes(h.state))fail();

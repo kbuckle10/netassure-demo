@@ -13,19 +13,31 @@
           "name": "25GE1/0/1",
           "capacityMbps": 25000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "25GE1/0/2",
           "capacityMbps": 25000,
-          "state": "up",
-          "health": "NORMAL",
-          "rxMbps": 6,
-          "txMbps": 4,
-          "crc": 0
+          "state": "down",
+          "health": "CRITICAL",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "error-down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/3",
@@ -34,7 +46,13 @@
           "health": "WARNING",
           "rxMbps": 9,
           "txMbps": 6,
-          "crc": 12
+          "crc": 12,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/4",
@@ -43,25 +61,43 @@
           "health": "NORMAL",
           "rxMbps": 12,
           "txMbps": 8,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/5",
           "capacityMbps": 25000,
-          "state": "up",
+          "state": "down",
           "health": "NORMAL",
-          "rxMbps": 15,
-          "txMbps": 10,
-          "crc": 0
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "25GE1/0/6",
           "capacityMbps": 25000,
-          "state": "up",
+          "state": "down",
           "health": "NORMAL",
-          "rxMbps": 18,
-          "txMbps": 12,
-          "crc": 0
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "25GE1/0/7",
@@ -70,16 +106,28 @@
           "health": "NORMAL",
           "rxMbps": 21,
           "txMbps": 14,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/8",
           "capacityMbps": 25000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "reserved"
+          }
         },
         {
           "name": "25GE1/0/9",
@@ -88,7 +136,13 @@
           "health": "NORMAL",
           "rxMbps": 27,
           "txMbps": 18,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/10",
@@ -97,7 +151,13 @@
           "health": "NORMAL",
           "rxMbps": 30,
           "txMbps": 20,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/11",
@@ -106,7 +166,13 @@
           "health": "NORMAL",
           "rxMbps": 33,
           "txMbps": 22,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/12",
@@ -115,7 +181,13 @@
           "health": "NORMAL",
           "rxMbps": 36,
           "txMbps": 24,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/13",
@@ -124,7 +196,13 @@
           "health": "NORMAL",
           "rxMbps": 39,
           "txMbps": 26,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/14",
@@ -133,16 +211,28 @@
           "health": "NORMAL",
           "rxMbps": 42,
           "txMbps": 28,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/15",
           "capacityMbps": 25000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "25GE1/0/16",
@@ -151,7 +241,13 @@
           "health": "NORMAL",
           "rxMbps": 48,
           "txMbps": 32,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/17",
@@ -160,7 +256,13 @@
           "health": "NORMAL",
           "rxMbps": 51,
           "txMbps": 34,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/18",
@@ -169,7 +271,13 @@
           "health": "NORMAL",
           "rxMbps": 54,
           "txMbps": 36,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/19",
@@ -178,7 +286,13 @@
           "health": "NORMAL",
           "rxMbps": 57,
           "txMbps": 38,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/20",
@@ -187,7 +301,13 @@
           "health": "NORMAL",
           "rxMbps": 60,
           "txMbps": 40,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/21",
@@ -196,16 +316,28 @@
           "health": "NORMAL",
           "rxMbps": 63,
           "txMbps": 42,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/22",
           "capacityMbps": 25000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "25GE1/0/23",
@@ -214,7 +346,13 @@
           "health": "NORMAL",
           "rxMbps": 69,
           "txMbps": 46,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/24",
@@ -223,7 +361,13 @@
           "health": "NORMAL",
           "rxMbps": 72,
           "txMbps": 48,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/25",
@@ -232,7 +376,13 @@
           "health": "NORMAL",
           "rxMbps": 75,
           "txMbps": 50,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/26",
@@ -241,7 +391,13 @@
           "health": "NORMAL",
           "rxMbps": 78,
           "txMbps": 52,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/27",
@@ -250,7 +406,13 @@
           "health": "NORMAL",
           "rxMbps": 81,
           "txMbps": 54,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/28",
@@ -259,16 +421,28 @@
           "health": "NORMAL",
           "rxMbps": 84,
           "txMbps": 56,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/29",
           "capacityMbps": 25000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "reserved"
+          }
         },
         {
           "name": "25GE1/0/30",
@@ -277,7 +451,13 @@
           "health": "NORMAL",
           "rxMbps": 90,
           "txMbps": 60,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/31",
@@ -286,7 +466,13 @@
           "health": "NORMAL",
           "rxMbps": 93,
           "txMbps": 62,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/32",
@@ -295,7 +481,13 @@
           "health": "NORMAL",
           "rxMbps": 96,
           "txMbps": 64,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/33",
@@ -304,7 +496,13 @@
           "health": "NORMAL",
           "rxMbps": 99,
           "txMbps": 66,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/34",
@@ -313,7 +511,13 @@
           "health": "NORMAL",
           "rxMbps": 102,
           "txMbps": 68,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/35",
@@ -322,16 +526,28 @@
           "health": "NORMAL",
           "rxMbps": 105,
           "txMbps": 70,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/36",
           "capacityMbps": 25000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "25GE1/0/37",
@@ -340,7 +556,13 @@
           "health": "NORMAL",
           "rxMbps": 111,
           "txMbps": 74,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/38",
@@ -349,7 +571,13 @@
           "health": "NORMAL",
           "rxMbps": 114,
           "txMbps": 76,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/39",
@@ -358,7 +586,13 @@
           "health": "NORMAL",
           "rxMbps": 117,
           "txMbps": 78,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/40",
@@ -367,7 +601,13 @@
           "health": "NORMAL",
           "rxMbps": 120,
           "txMbps": 80,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/41",
@@ -376,7 +616,13 @@
           "health": "NORMAL",
           "rxMbps": 123,
           "txMbps": 82,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/42",
@@ -385,16 +631,28 @@
           "health": "NORMAL",
           "rxMbps": 126,
           "txMbps": 84,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/43",
           "capacityMbps": 25000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "25GE1/0/44",
@@ -403,7 +661,13 @@
           "health": "NORMAL",
           "rxMbps": 132,
           "txMbps": 88,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/45",
@@ -412,7 +676,13 @@
           "health": "NORMAL",
           "rxMbps": 135,
           "txMbps": 90,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/46",
@@ -421,7 +691,13 @@
           "health": "NORMAL",
           "rxMbps": 138,
           "txMbps": 92,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/47",
@@ -430,7 +706,13 @@
           "health": "NORMAL",
           "rxMbps": 141,
           "txMbps": 94,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "25GE1/0/48",
@@ -439,7 +721,13 @@
           "health": "NORMAL",
           "rxMbps": 144,
           "txMbps": 96,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "100GE1/0/1",
@@ -448,7 +736,13 @@
           "health": "NORMAL",
           "rxMbps": 1370,
           "txMbps": 910,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "100GE1/0/2",
@@ -457,7 +751,13 @@
           "health": "NORMAL",
           "rxMbps": 1540,
           "txMbps": 1020,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "100GE1/0/3",
@@ -466,7 +766,13 @@
           "health": "NORMAL",
           "rxMbps": 1710,
           "txMbps": 1130,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "100GE1/0/4",
@@ -475,7 +781,13 @@
           "health": "NORMAL",
           "rxMbps": 1880,
           "txMbps": 1240,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "100GE1/0/5",
@@ -484,7 +796,13 @@
           "health": "NORMAL",
           "rxMbps": 2050,
           "txMbps": 1350,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "100GE1/0/6",
@@ -493,7 +811,13 @@
           "health": "NORMAL",
           "rxMbps": 2220,
           "txMbps": 1460,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         }
       ],
       "alarms": [
@@ -501,6 +825,12 @@
           "severity": "WARNING",
           "message": "Synthetic CRC threshold exceeded",
           "interface": "25GE1/0/3"
+        },
+        {
+          "interface": "25GE1/0/2",
+          "severity": "CRITICAL",
+          "message": "Synthetic protective error-down example",
+          "alarmId": "demo-error-down-2"
         }
       ],
       "hardware": [
@@ -674,10 +1004,16 @@
           "name": "GigabitEthernet0/0/1",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "GigabitEthernet0/0/2",
@@ -686,7 +1022,13 @@
           "health": "NORMAL",
           "rxMbps": 6,
           "txMbps": 4,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet0/0/3",
@@ -695,7 +1037,13 @@
           "health": "WARNING",
           "rxMbps": 9,
           "txMbps": 6,
-          "crc": 12
+          "crc": 12,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet0/0/4",
@@ -704,7 +1052,13 @@
           "health": "NORMAL",
           "rxMbps": 12,
           "txMbps": 8,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet0/0/5",
@@ -713,7 +1067,13 @@
           "health": "NORMAL",
           "rxMbps": 15,
           "txMbps": 10,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet0/0/6",
@@ -722,7 +1082,13 @@
           "health": "NORMAL",
           "rxMbps": 18,
           "txMbps": 12,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet0/0/7",
@@ -731,16 +1097,28 @@
           "health": "NORMAL",
           "rxMbps": 21,
           "txMbps": 14,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet0/0/8",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "reserved"
+          }
         }
       ],
       "alarms": [
@@ -826,10 +1204,16 @@
           "name": "GigabitEthernet1/0/1",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "GigabitEthernet1/0/2",
@@ -838,7 +1222,13 @@
           "health": "NORMAL",
           "rxMbps": 6,
           "txMbps": 4,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/3",
@@ -847,7 +1237,13 @@
           "health": "WARNING",
           "rxMbps": 9,
           "txMbps": 6,
-          "crc": 12
+          "crc": 12,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/4",
@@ -856,7 +1252,13 @@
           "health": "NORMAL",
           "rxMbps": 12,
           "txMbps": 8,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/5",
@@ -865,7 +1267,13 @@
           "health": "NORMAL",
           "rxMbps": 15,
           "txMbps": 10,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/6",
@@ -874,7 +1282,13 @@
           "health": "NORMAL",
           "rxMbps": 18,
           "txMbps": 12,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/7",
@@ -883,16 +1297,28 @@
           "health": "NORMAL",
           "rxMbps": 21,
           "txMbps": 14,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/8",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "reserved"
+          }
         },
         {
           "name": "GigabitEthernet1/0/9",
@@ -901,7 +1327,13 @@
           "health": "NORMAL",
           "rxMbps": 27,
           "txMbps": 18,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/10",
@@ -910,7 +1342,13 @@
           "health": "NORMAL",
           "rxMbps": 30,
           "txMbps": 20,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/11",
@@ -919,7 +1357,13 @@
           "health": "NORMAL",
           "rxMbps": 33,
           "txMbps": 22,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/12",
@@ -928,7 +1372,13 @@
           "health": "NORMAL",
           "rxMbps": 36,
           "txMbps": 24,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/13",
@@ -937,7 +1387,13 @@
           "health": "NORMAL",
           "rxMbps": 39,
           "txMbps": 26,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/14",
@@ -946,16 +1402,28 @@
           "health": "NORMAL",
           "rxMbps": 42,
           "txMbps": 28,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/15",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "GigabitEthernet1/0/16",
@@ -964,7 +1432,13 @@
           "health": "NORMAL",
           "rxMbps": 48,
           "txMbps": 32,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/17",
@@ -973,7 +1447,13 @@
           "health": "NORMAL",
           "rxMbps": 51,
           "txMbps": 34,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/18",
@@ -982,7 +1462,13 @@
           "health": "NORMAL",
           "rxMbps": 54,
           "txMbps": 36,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/19",
@@ -991,7 +1477,13 @@
           "health": "NORMAL",
           "rxMbps": 57,
           "txMbps": 38,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/20",
@@ -1000,7 +1492,13 @@
           "health": "NORMAL",
           "rxMbps": 60,
           "txMbps": 40,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/21",
@@ -1009,16 +1507,28 @@
           "health": "NORMAL",
           "rxMbps": 63,
           "txMbps": 42,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/22",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "GigabitEthernet1/0/23",
@@ -1027,7 +1537,13 @@
           "health": "NORMAL",
           "rxMbps": 69,
           "txMbps": 46,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "GigabitEthernet1/0/24",
@@ -1036,7 +1552,13 @@
           "health": "NORMAL",
           "rxMbps": 72,
           "txMbps": 48,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         }
       ],
       "alarms": [
@@ -1122,10 +1644,16 @@
           "name": "1",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "2",
@@ -1134,7 +1662,13 @@
           "health": "NORMAL",
           "rxMbps": 6,
           "txMbps": 4,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "3",
@@ -1143,7 +1677,13 @@
           "health": "WARNING",
           "rxMbps": 9,
           "txMbps": 6,
-          "crc": 12
+          "crc": 12,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "4",
@@ -1152,7 +1692,13 @@
           "health": "NORMAL",
           "rxMbps": 12,
           "txMbps": 8,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "5",
@@ -1161,7 +1707,13 @@
           "health": "NORMAL",
           "rxMbps": 15,
           "txMbps": 10,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "6",
@@ -1170,7 +1722,13 @@
           "health": "NORMAL",
           "rxMbps": 18,
           "txMbps": 12,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "7",
@@ -1179,16 +1737,28 @@
           "health": "NORMAL",
           "rxMbps": 21,
           "txMbps": 14,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "8",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "reserved"
+          }
         },
         {
           "name": "9",
@@ -1197,7 +1767,13 @@
           "health": "NORMAL",
           "rxMbps": 27,
           "txMbps": 18,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "10",
@@ -1206,7 +1782,13 @@
           "health": "NORMAL",
           "rxMbps": 30,
           "txMbps": 20,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "11",
@@ -1215,7 +1797,13 @@
           "health": "NORMAL",
           "rxMbps": 33,
           "txMbps": 22,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "12",
@@ -1224,7 +1812,13 @@
           "health": "NORMAL",
           "rxMbps": 36,
           "txMbps": 24,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "13",
@@ -1233,7 +1827,13 @@
           "health": "NORMAL",
           "rxMbps": 39,
           "txMbps": 26,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "14",
@@ -1242,16 +1842,28 @@
           "health": "NORMAL",
           "rxMbps": 42,
           "txMbps": 28,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "15",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "16",
@@ -1260,7 +1872,13 @@
           "health": "NORMAL",
           "rxMbps": 48,
           "txMbps": 32,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "17",
@@ -1269,7 +1887,13 @@
           "health": "NORMAL",
           "rxMbps": 51,
           "txMbps": 34,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "18",
@@ -1278,7 +1902,13 @@
           "health": "NORMAL",
           "rxMbps": 54,
           "txMbps": 36,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "19",
@@ -1287,7 +1917,13 @@
           "health": "NORMAL",
           "rxMbps": 57,
           "txMbps": 38,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "20",
@@ -1296,7 +1932,13 @@
           "health": "NORMAL",
           "rxMbps": 60,
           "txMbps": 40,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "21",
@@ -1305,16 +1947,28 @@
           "health": "NORMAL",
           "rxMbps": 63,
           "txMbps": 42,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "22",
           "capacityMbps": 1000,
           "state": "down",
-          "health": "UNKNOWN",
+          "health": "NORMAL",
           "rxMbps": 0,
           "txMbps": 0,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "down",
+          "operStatus": "down",
+          "protocolStatus": "down",
+          "intent": {
+            "role": "unused"
+          }
         },
         {
           "name": "23",
@@ -1323,7 +1977,13 @@
           "health": "NORMAL",
           "rxMbps": 69,
           "txMbps": 46,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         },
         {
           "name": "24",
@@ -1332,7 +1992,13 @@
           "health": "NORMAL",
           "rxMbps": 72,
           "txMbps": 48,
-          "crc": 0
+          "crc": 0,
+          "adminStatus": "up",
+          "operStatus": "up",
+          "protocolStatus": "up",
+          "intent": {
+            "role": "active"
+          }
         }
       ],
       "alarms": [
