@@ -157,3 +157,5 @@ body.dark .device-info {color:#74d6d4}
 .port-legend .finding-values .metric span{font-size:11px;line-height:1.35}
 .port-legend .finding-values .metric strong{font-size:14px;font-weight:600;line-height:1.4}
 .port-legend{font-size:11px;line-height:1.5}
+
+.health-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}.health-check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px;margin-top:10px}.health-check-grid .finding{margin:0;overflow-wrap:break-word}.health-check-grid .finding p{font-size:12px;line-height:1.5}.inspector-troubleshooting{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}.inspector-troubleshooting h3{font-size:14px;margin:0 0 8px}.inspector-troubleshooting li{margin-bottom:5px}.inspector-troubleshooting pre{font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:break-word;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
