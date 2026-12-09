@@ -595,9 +595,10 @@ function inspect(p,button){
  selectedPort?.setAttribute("aria-expanded","false");selectedPort=button;button.setAttribute("aria-expanded","true");
  const close=node("button","×");close.type="button";close.className="inspector-close";close.setAttribute("aria-label","Close interface inspector");close.title="Close inspector (Escape)";close.addEventListener("click",collapse);
  const heading=node("div",undefined,"inspector-heading");heading.append(node("h3",p.name+" · Interface inspector"),close);
- const grid=node("div",undefined,"inspector-metrics");grid.append(metric("Physical state",evidence(p.physical??p.state)),metric("Protocol state",evidence(p.protocol)),metric("Assessed health",status(p.health),status(p.health)),metric("Capacity",p.capacityMbps>=1000?p.capacityMbps/1000+" Gbps":reading(p.capacityMbps," Mbps")),metric(rateLabel("Input",p.rxBasis),rate(p.rxMbps)),metric(rateLabel("Output",p.txBasis),rate(p.txMbps)),metric("CRC counter",reading(p.crc)));
+ const grid=node("div",undefined,"inspector-metrics");grid.append(metric("Physical state",evidence(p.physical??p.state)),metric("Protocol state",evidence(p.protocolStatus??p.protocol)),metric("Assessed health",status(p.health),status(p.health)),metric("Capacity",p.capacityMbps>=1000?p.capacityMbps/1000+" Gbps":reading(p.capacityMbps," Mbps")),metric(rateLabel("Input",p.rxBasis),rate(p.rxMbps)),metric(rateLabel("Output",p.txBasis),rate(p.txMbps)),metric("CRC counter",reading(p.crc)));
  if(!inspectedDevice?.private&&activeMode!=="private"){
- const a=demoInterfaceAssessment(p);grid.append(metric("Administrative status",a.admin),metric("Operational status",a.oper),metric("Protocol status (explicit)",a.protocol),metric("Intended role",a.role),metric("Availability assessment",a.health,a.health),metric("Assessment reason",a.reason));
+ const a=demoInterfaceAssessment(p);grid.append(metric("Administrative status",a.admin),metric("Operational status",a.oper),metric("Intended role",a.role),metric("Availability assessment",a.health,a.health));
+ const reason=metric("Assessment reason",a.reason);reason.classList.add("inspector-reason");grid.append(reason);
  }
  if(p.kind){
   grid.append(metric("Physical port capability",rate(p.nominalPortMbps)),

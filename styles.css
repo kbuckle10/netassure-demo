@@ -143,3 +143,17 @@ body.dark .device-info {color:#74d6d4}
 
 /* Link-state markers are distinct from assessed health. */
 .port.demo-state-disabled small,.demo-admin-down{color:#8794a5}.port.demo-state-disconnected small,.demo-oper-down{color:#d49b38}.port.demo-state-fault small,.demo-error-down{color:#e75a62}.port.demo-state-disabled{opacity:.85}.port.demo-state-fault{outline:2px solid #e75a62;outline-offset:-2px}.port-legend .finding-values{flex-basis:100%;width:100%}
+
+/* Compact, readable interface inspector across viewport sizes. */
+#inspector .inspector-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+#inspector .metric{padding:9px 10px;overflow-wrap:normal;min-width:0}
+#inspector .metric span{display:block;font-size:11px;line-height:1.35;margin-bottom:4px;color:var(--muted)}
+#inspector .metric strong{font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:break-word;word-break:normal}
+#inspector .inspector-reason{grid-column:1/-1;background:var(--bg)}
+#inspector .inspector-reason strong{font-size:13px;font-weight:400;line-height:1.55}
+#inspector .inspector-heading h3{font-size:14px;font-weight:600}
+.port-legend .finding-values{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}
+.port-legend .finding-values .metric{padding:9px 10px;overflow-wrap:normal}
+.port-legend .finding-values .metric span{font-size:11px;line-height:1.35}
+.port-legend .finding-values .metric strong{font-size:14px;font-weight:600;line-height:1.4}
+.port-legend{font-size:11px;line-height:1.5}
