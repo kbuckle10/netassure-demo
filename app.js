@@ -351,7 +351,9 @@ function syntheticFindings(d,comparison){
  for(const h of d.hardware){
   if(["CRITICAL","WARNING"].includes(h.state))add(h.state,"Hardware concern",h.name,h.state,"NORMAL","Inspect component status and redundancy.","Synthetic hardware state");
  }
- for(const [k,v] of Object.entries(d.topology?.links||{})){
+ const red=demoRedundancy(d);
+ for(const g of red.groups)if(["WARNING","CRITICAL"].includes(g.state))add(g.state,"LACP capacity concern",g.name,g.selectedCount+"/"+g.expectedCount+" expected members selected","All expected active members selected","Verify expected members, local and remote LACP state, and capacity demand.","Synthetic aggregate evidence; service impact unknown");
+ for(const [k,v] of Object.entries(red.mlag==="present"?d.topology?.links||{}:{})){
   if(["WARNING","CRITICAL","UNKNOWN"].includes(v))add(v,"Redundancy evidence: "+metricLabel(k),d.name,v,"NORMAL if applicable","Verify peer, member links and operational evidence; do not infer service outage.","Synthetic topology evidence");
  }
  return out.sort((a,b)=>(demoSeverityRank[b.severity]||0)-(demoSeverityRank[a.severity]||0));
@@ -389,6 +391,37 @@ function renderSyntheticComparison(root,d,c){
 }
 
 
+
+function demoRedundancy(d){
+ const r=d.redundancy||{}, applicability=(key,positive)=>r[key]?.configured===false?(positive?"unknown":"absent"):positive||r[key]?.configured===true?"present":"unknown";
+ const mlag=applicability("mlag",!!d.topology),groups=r.lacp?.groups||[],stpPorts=r.stp?.ports||[];
+ const lacp=applicability("lacp",groups.length>0),stp=applicability("stp",stpPorts.length>0);
+ const assessments=groups.map(g=>{
+  const expected=g.members.filter(m=>m.expected),known=expected.filter(m=>m.state!=="Unknown"),selected=expected.filter(m=>m.state==="Selected"),unknown=expected.length-known.length;
+  const planned=expected.reduce((n,m)=>n+m.capacityMbps,0),available=selected.reduce((n,m)=>n+m.capacityMbps,0);
+  const state=!expected.length?"UNKNOWN":selected.length===0&&!unknown?"CRITICAL":known.some(m=>m.state==="Unselected")?"WARNING":unknown?"UNKNOWN":"NORMAL";
+  return {...g,state,planned,available,unknown,expectedCount:expected.length,selectedCount:selected.length};
+ });
+ return {mlag,lacp,stp,groups:assessments,stpPorts};
+}
+function renderRedundancySummary(root,d,r){
+ const labels={present:"Detected",absent:"NOT APPLICABLE",unknown:"UNKNOWN"},summary=node("div",undefined,"finding-values");
+ for(const [name,key] of [["M-LAG / DFS","mlag"],["LACP / link aggregation","lacp"],["Spanning Tree","stp"]])summary.append(metric(name,labels[r[key]],r[key]==="unknown"?"UNKNOWN":undefined));
+ root.append(summary,node("p","Detection is based on explicit synthetic evidence, not device model or missing fields. Multiple technologies can coexist.","muted"));
+ if(r.mlag==="absent")root.append(node("p","M-LAG explicitly not configured. DAD, peer-link and heartbeat checks are not applicable."));
+ if(r.mlag==="unknown")root.append(node("p","M-LAG applicability unknown; no peer relationship is inferred.","muted"));
+ for(const g of r.groups){
+  const card=node("article",undefined,"finding "+g.state);card.append(node("h3","LACP · "+g.name+" · "+g.state));
+  const values=node("div",undefined,"finding-values");values.append(metric("Expected members",g.expectedCount),metric("Selected expected members",g.selectedCount),metric("Confirmed selected capacity / expected",rate(g.available)+" / "+rate(g.planned)));card.append(values);
+  const bank=node("div",undefined,"lacp-members");for(const m of g.members){const tile=node("div",undefined,"member "+(m.state==="Selected"?"NORMAL":m.state==="Unknown"?"UNKNOWN":m.expected?"WARNING":"NORMAL"));tile.append(node("strong",m.port),node("span",m.state+" · "+rate(m.capacityMbps)),node("small",m.expected?"Expected active":"Not required active"));bank.append(tile)}card.append(bank,node("p","Expected capacity not confirmed selected: "+(g.planned?((g.planned-g.available)/g.planned*100).toFixed(1)+"%":"Unknown")+" · Unknown members: "+g.unknown+". Selected capacity is nominal, not measured throughput or service availability.","muted"));root.append(card);
+ }
+ if(r.stp==="present"){
+  const card=node("article",undefined,"finding");card.append(node("h3","Spanning Tree · observed port roles"));
+  if(!r.stpPorts.length)card.append(node("p","Configured; operational port evidence missing.","muted"));
+  const bank=node("div",undefined,"lacp-members");for(const p of r.stpPorts){const tile=node("div",undefined,"member "+(p.state==="forwarding"?"NORMAL":p.state==="discarding"&&["alternate","backup"].includes(p.role)?"NORMAL":"UNKNOWN"));tile.append(node("strong",p.port),node("span",p.role+" · "+p.state));bank.append(tile)}card.append(bank,node("p","Alternate/discarding is a normal loop-prevention behavior; no remote endpoint or end-to-end reachability is inferred.","muted"));root.append(card);
+ }
+}
+
 function demoHealthChecks(d,c){
  const rows=[],add=(name,state,observed,expected,source,reason)=>rows.push({name,state,observed,expected,source,reason});
  for(const [name,value] of [["CPU",d.cpu],["Memory",d.memory],["Storage",d.storage]])add(name,Number.isFinite(value)?value>=95?"CRITICAL":value>=80?"WARNING":"NORMAL":"UNKNOWN",Number.isFinite(value)?value+"%":"Unavailable","Below 80%; critical at 95%","Synthetic resource reading","Illustrative threshold; not vendor-certified.");
@@ -404,7 +437,11 @@ function demoHealthChecks(d,c){
  add("Required active interfaces",fail?"CRITICAL":!active.length||unknown||unclassified?"UNKNOWN":"NORMAL",active.length+" active · "+fail+" failed · "+unknown+" unknown · "+unclassified+" unclassified","Active links and protocol available","Synthetic interface intent and state","Does not establish end-to-end reachability.");
  const comparable=c?.ports||[],resets=comparable.filter(p=>p.delta===null).length,increase=comparable.reduce((n,p)=>n+(p.delta??0),0);
  add("CRC counter increases",increase>0?"WARNING":!comparable.length||resets||comparable.length!==d.ports.length?"UNKNOWN":"NORMAL",comparable.length?increase+" observed increase · "+resets+" reset/unknown · "+comparable.length+"/"+d.ports.length+" matched":"No comparable earlier capture","No additional CRC errors","Ordered synthetic capture comparison","Resets and unmatched ports prevent a full pass.");
- for(const [key,label] of [["peerLink","M-LAG peer-link"],["heartbeat","M-LAG heartbeat"],["dad","Dual-active detection"]])add(label,d.topology?.links?.[key]||"UNKNOWN",d.topology?.links?.[key]||"Unavailable","Normal when applicable","Synthetic topology state","Independent peer verification not performed.");
+ const redundancy=demoRedundancy(d);
+ for(const [key,label] of [["peerLink","M-LAG peer-link"],["heartbeat","M-LAG heartbeat"],["dad","Dual-active detection"]])add(label,redundancy.mlag==="absent"?"NA":redundancy.mlag==="present"?d.topology?.links?.[key]||"UNKNOWN":"UNKNOWN",redundancy.mlag==="absent"?"Not configured":d.topology?.links?.[key]||"Unavailable","Normal when applicable","Synthetic topology evidence","Independent peer verification not performed.");
+ if(redundancy.lacp!=="present"||!redundancy.groups.length)add("LACP applicability",redundancy.lacp==="absent"?"NA":"UNKNOWN",redundancy.lacp,"Explicit group and member evidence","Synthetic configuration","Absence of records alone is not proof of absence.");
+ for(const g of redundancy.groups)add("LACP · "+g.name,g.state,g.selectedCount+"/"+g.expectedCount+" expected members selected","All expected active members selected","Synthetic group membership","Service impact unverified.");
+ add("STP evidence",redundancy.stp==="absent"?"NA":"UNKNOWN",redundancy.stpPorts.length?redundancy.stpPorts.length+" port roles observed":redundancy.stp,"Topology policy required","Synthetic STP evidence","Port roles alone do not validate the complete spanning tree.");
  const alarms=d.alarms||[];
  add("Active alarm records",alarms.some(a=>a.severity==="CRITICAL")?"CRITICAL":alarms.some(a=>a.severity==="WARNING")?"WARNING":alarms.some(a=>a.severity==="UNKNOWN")?"UNKNOWN":"NORMAL",alarms.length+" records","No warning or critical records","Synthetic alarm list","Not proof of service outage.");
  add("SNMP trap delivery","UNKNOWN","Not tested","Verified receipt and processing","No runtime evidence","Configured targets cannot prove delivery.");
@@ -413,12 +450,12 @@ function demoHealthChecks(d,c){
 }
 function renderDemoHealthChecks(d,c){
  const root=$("health-checks-list"),rows=demoHealthChecks(d,c),summary=node("div",undefined,"finding-values health-summary");
- for(const [state,label] of [["NORMAL","Passed"],["WARNING","Warning"],["CRITICAL","Failed"],["UNKNOWN","Unknown"]])summary.append(metric(label,rows.filter(r=>r.state===state).length,state));
+ for(const [state,label] of [["NORMAL","Passed"],["WARNING","Warning"],["CRITICAL","Failed"],["UNKNOWN","Unknown"],["NA","Not applicable"]])summary.append(metric(label,rows.filter(r=>r.state===state).length,state));
  const filter=node("select"),label=node("label","Filter results ");
- for(const [value,title] of [["","All checks"],["NORMAL","Passed"],["WARNING","Warning"],["CRITICAL","Failed"],["UNKNOWN","Unknown"]]){const o=node("option",title);o.value=value;filter.append(o)}label.append(filter);
+ for(const [value,title] of [["","All checks"],["NORMAL","Passed"],["WARNING","Warning"],["CRITICAL","Failed"],["UNKNOWN","Unknown"],["NA","Not applicable"]]){const o=node("option",title);o.value=value;filter.append(o)}label.append(filter);
  const list=node("div",undefined,"health-check-grid");
  function draw(){list.replaceChildren(...rows.filter(r=>!filter.value||r.state===filter.value).map(r=>{
-  const el=node("article",undefined,"finding "+r.state);el.append(node("h3",r.name+" · "+({NORMAL:"PASS",WARNING:"WARNING",CRITICAL:"FAIL",UNKNOWN:"UNKNOWN"})[r.state]),node("p","Observed: "+r.observed),node("p","Expected: "+r.expected),node("p","Evidence: "+r.source,"muted"),node("p",r.reason,"muted"));return el;
+  const el=node("article",undefined,"finding "+r.state);el.append(node("h3",r.name+" · "+({NORMAL:"PASS",WARNING:"WARNING",CRITICAL:"FAIL",UNKNOWN:"UNKNOWN",NA:"NOT APPLICABLE"})[r.state]),node("p","Observed: "+r.observed),node("p","Expected: "+r.expected),node("p","Evidence: "+r.source,"muted"),node("p",r.reason,"muted"));return el;
  }))}filter.addEventListener("change",draw);draw();root.replaceChildren(summary,label,list);
 }
 function demoTroubleshooting(d,p,c){
@@ -541,7 +578,9 @@ function render(d){
   const other=(d.cliNeighbors||[]).filter(row=>!(d.documentedLinks||[]).some(link=>link.interface.toLowerCase()===row.interface.toLowerCase()));
   for(const row of other)paths.append(node("p","CLI LLDP: "+row.interface+" → "+row.device+" · "+row.port,"muted"));
  }
- if(d.topology){
+ const redundancy=d.private?null:demoRedundancy(d);
+ if(redundancy)renderRedundancySummary(paths,d,redundancy);
+ if(d.topology&&(d.private||redundancy.mlag==="present")){
  const t=d.topology,peer=(d.neighbors||[]).find(n=>n.protocol==="DFS"),svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 900 250");svg.setAttribute("class","topology-svg detailed-topology");svg.setAttribute("role","img");svg.setAttribute("aria-label",(d.private?"Saved M-LAG evidence: DAD ":"Synthetic M-LAG relationship: DAD ")+status(t.links?.dad)+", peer-link "+status(t.links?.peerLink)+", heartbeat "+status(t.links?.heartbeat));
  const add=(tag,attrs,label)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;svg.append(n);return n};
  const short=(v,max=30)=>String(v??"Unknown").length>max?String(v).slice(0,max-1)+"…":String(v??"Unknown");
@@ -568,7 +607,7 @@ function render(d){
  }else if(d.private&&d.protocolEvidence?.length){
   for(const item of d.protocolEvidence)paths.append(metric(metricLabel(item.metric),evidence(item.observed),status(item.state)),node("p",item.source.join(", ")||"Source unavailable","muted"));
   paths.append(node("p","Observed states do not establish physical connectivity or peer identity.","muted"));
- }else paths.append(node("p","Redundancy evidence unavailable for this profile.","muted"));
+ }else if(d.private)paths.append(node("p","Redundancy evidence unavailable for this profile.","muted"));
  renderAlarms(d);
 }
 function renderAlarms(device){
@@ -749,6 +788,22 @@ function validate(data){
   if(d.topology!==null&&(!obj(d.topology)||!str(d.topology.role)||!["peerLink","dad"].every(k=>d.topology[k]===null||str(d.topology[k]))))fail();
   if(d.topology?.links!==undefined&&(!obj(d.topology.links)||!["dad","peerLink","heartbeat"].every(k=>healths.includes(d.topology.links[k]))))fail();
   if(d.topology?.members!==undefined&&(!list(d.topology.members,128)||d.topology.members.some(m=>!obj(m)||!["Local","Peer"].includes(m.side)||!str(m.port)||!["Selected","Unselected","Unknown"].includes(m.state))))fail();
+  if(d.redundancy!==undefined){
+   const r=d.redundancy;if(!obj(r))fail();
+   for(const k of ["mlag","lacp","stp"])if(r[k]!==undefined&&(!obj(r[k])||![true,false,null].includes(r[k].configured)))fail();
+   if(r.mlag?.configured===false&&d.topology!==null)fail();
+   if(r.lacp?.groups!==undefined){
+    if(!list(r.lacp.groups,128)||r.lacp.configured===false&&r.lacp.groups.length)fail();
+    const groupNames=new Set(),used=new Set();
+    for(const g of r.lacp.groups){if(!obj(g)||!str(g.name)||groupNames.has(g.name)||!list(g.members,128)||!g.members.length)fail();groupNames.add(g.name);
+     for(const m of g.members){if(!obj(m)||!ports.has(m.port)||used.has(m.port)||!["Selected","Unselected","Unknown"].includes(m.state)||typeof m.expected!=="boolean"||!num(m.capacityMbps)||m.capacityMbps<=0||d.ports.find(p=>p.name===m.port).capacityMbps!==m.capacityMbps)fail();used.add(m.port)}
+    }
+   }
+   if(r.stp?.ports!==undefined){
+    if(!list(r.stp.ports,512)||r.stp.configured===false&&r.stp.ports.length)fail();
+    const seen=new Set();for(const p of r.stp.ports){if(!obj(p)||!ports.has(p.port)||seen.has(p.port)||!["root","designated","alternate","backup","unknown"].includes(p.role)||!["forwarding","discarding","learning","disabled","unknown"].includes(p.state))fail();seen.add(p.port)}
+   }
+  }
   if(d.storage!==undefined&&!percent(d.storage))fail();
   if(d.sensors!==undefined&&(!list(d.sensors,128)||d.sensors.some(t=>!obj(t)||!str(t.name)||!num(t.celsius)||!num(t.warning)||!num(t.critical)||t.warning>=t.critical||t.celsius>200||t.critical>200)))fail();
   for(const h of d.hardware)if((h.running!==undefined&&typeof h.running!=="boolean")||(h.speedPercent!==undefined&&!percent(h.speedPercent))||(h.watts!==undefined&&!num(h.watts)))fail();

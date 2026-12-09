@@ -991,6 +991,43 @@
         "version": "v3",
         "security": "authPriv",
         "targets": 2
+      },
+      "redundancy": {
+        "mlag": {
+          "configured": true
+        },
+        "lacp": {
+          "configured": true,
+          "groups": [
+            {
+              "name": "Eth-Trunk0",
+              "members": [
+                {
+                  "port": "25GE1/0/16",
+                  "capacityMbps": 25000,
+                  "expected": true,
+                  "state": "Selected"
+                },
+                {
+                  "port": "25GE1/0/17",
+                  "capacityMbps": 25000,
+                  "expected": true,
+                  "state": "Unselected"
+                }
+              ]
+            }
+          ]
+        },
+        "stp": {
+          "configured": true,
+          "ports": [
+            {
+              "port": "25GE1/0/3",
+              "role": "root",
+              "state": "forwarding"
+            }
+          ]
+        }
       }
     },
     {
@@ -1191,7 +1228,30 @@
           "rxMbps": 74,
           "txMbps": 48
         }
-      ]
+      ],
+      "redundancy": {
+        "mlag": {
+          "configured": false
+        },
+        "lacp": {
+          "configured": false
+        },
+        "stp": {
+          "configured": true,
+          "ports": [
+            {
+              "port": "GigabitEthernet0/0/2",
+              "role": "root",
+              "state": "forwarding"
+            },
+            {
+              "port": "GigabitEthernet0/0/3",
+              "role": "alternate",
+              "state": "discarding"
+            }
+          ]
+        }
+      }
     },
     {
       "id": "ios",
@@ -1631,7 +1691,37 @@
           "rxMbps": 692,
           "txMbps": 456
         }
-      ]
+      ],
+      "redundancy": {
+        "mlag": {
+          "configured": false
+        },
+        "lacp": {
+          "configured": true,
+          "groups": [
+            {
+              "name": "Port-channel1",
+              "members": [
+                {
+                  "port": "GigabitEthernet1/0/2",
+                  "capacityMbps": 1000,
+                  "expected": true,
+                  "state": "Selected"
+                },
+                {
+                  "port": "GigabitEthernet1/0/3",
+                  "capacityMbps": 1000,
+                  "expected": true,
+                  "state": "Selected"
+                }
+              ]
+            }
+          ]
+        },
+        "stp": {
+          "configured": null
+        }
+      }
     },
     {
       "id": "exos",
@@ -2071,7 +2161,18 @@
           "rxMbps": 692,
           "txMbps": 456
         }
-      ]
+      ],
+      "redundancy": {
+        "mlag": {
+          "configured": false
+        },
+        "lacp": {
+          "configured": false
+        },
+        "stp": {
+          "configured": false
+        }
+      }
     }
   ]
 }

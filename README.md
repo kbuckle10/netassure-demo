@@ -31,3 +31,7 @@ Optional synthetic port fields: adminStatus (up/down/unknown), operStatus (up/do
 ### Validated health checks and troubleshooting
 
 The health-check module evaluates synthetic resource readings, observed hardware, temperature thresholds, active interface intent, comparable CRC changes, M-LAG evidence and alarm records. Missing evidence remains unknown. SNMP delivery and service reachability are not tested. Interface troubleshooting offers possible causes, manual read-only command suggestions and copy support; it never connects to a device. Verify command support and access before use. This is a demo policy, not vendor-certified assurance.
+
+### Dynamic redundancy evidence
+
+Optional device.redundancy objects mlag, lacp and stp use configured true, false or null (unknown). Explicit false must not contradict positive records. LACP groups list local port, expected active membership, nominal capacityMbps and Selected/Unselected/Unknown state; STP lists port, role and state. Legacy M-LAG topology remains supported. Missing evidence is unknown, not absence. STP observed roles are not a complete topology validation. Selected capacity excludes unknown members and is not measured throughput. The four bundled fictional device profiles demonstrate different technology combinations. No independent peer or service reachability is inferred. VRRP, stacking and ECMP are not yet assessed.
