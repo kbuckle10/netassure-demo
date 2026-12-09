@@ -47,3 +47,7 @@ Import timestamped synthetic snapshots with the same device id, name and model, 
 ### PSU electrical readings
 
 Optional hardware fields `voltageV`, `currentA`, `ratedWatts` and existing `watts` are reported values. Rated utilization uses actual watts divided by positive rated watts; absent readings remain unknown. Summed power is partial when any reported PSU lacks watts. Historical PSU series use comparable imported snapshots. Voltage is not necessarily mains voltage; no unsupported voltage thresholds or redundancy conclusions are applied. Bundled readings are fictional.
+
+### Multi-domain device verdict
+
+The synthetic overview uses the highest severity across interface health and availability, observed resource readings, hardware, environmental sensors, redundancy and alarm evidence. Explicit not-applicable checks are excluded; unknown evidence prevents an all-normal verdict but does not override confirmed warning or critical findings. Click the verdict or domain to view the matching records and follow gold-ring evidence navigation. The port counters retain their reported-health basis. Service impact and unimplemented routing protocol assessments remain separate. The private operational release is unchanged.
