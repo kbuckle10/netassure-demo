@@ -27,3 +27,7 @@ The comparison panel uses the nearest strictly earlier, unambiguous UTC collecti
 ### Interface evidence
 
 Optional synthetic port fields: adminStatus (up/down/unknown), operStatus (up/down/error-down/unknown), protocolStatus (up/down/unknown), intent.role (active/standby/reserved/unused/decommissioned/unknown). The legacy state field remains required and must agree with operStatus (error-down maps to down). Legacy imports without administrative evidence remain unknown, not inferred from link down. The bundled fixture contains invented role assignments and state examples. Availability policy is separate from reported health and does not establish service impact. Intent is supplied by JSON, not yet editable in the UI.
+
+### Validated health checks and troubleshooting
+
+The health-check module evaluates synthetic resource readings, observed hardware, temperature thresholds, active interface intent, comparable CRC changes, M-LAG evidence and alarm records. Missing evidence remains unknown. SNMP delivery and service reachability are not tested. Interface troubleshooting offers possible causes, manual read-only command suggestions and copy support; it never connects to a device. Verify command support and access before use. This is a demo policy, not vendor-certified assurance.
