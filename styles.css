@@ -140,3 +140,6 @@ body.dark .device-info {color:#74d6d4}
 .capture-details {grid-column:1/-1;font-size:.8rem}
 .capture-details summary {cursor:pointer}
 @media(max-width:740px){.capture-meta:not([hidden]){grid-template-columns:minmax(0,1fr)}}
+
+/* Link-state markers are distinct from assessed health. */
+.port.demo-state-disabled small,.demo-admin-down{color:#8794a5}.port.demo-state-disconnected small,.demo-oper-down{color:#d49b38}.port.demo-state-fault small,.demo-error-down{color:#e75a62}.port.demo-state-disabled{opacity:.85}.port.demo-state-fault{outline:2px solid #e75a62;outline-offset:-2px}.port-legend .finding-values{flex-basis:100%;width:100%}
