@@ -588,6 +588,16 @@ function renderAlarms(device){
  }
  panel.replaceChildren(filters,count,grouping,table);if(absent.length)panel.append(history);update();
 }
+function inspectorStateColor(value){
+ const state=String(value??"unknown").trim().toLowerCase().replace(/[-_]+/g," ");
+ if(["up","normal"].includes(state))return "NORMAL";
+ if(["down","error down","critical","administratively down","admin down","*down","shutdown","^down"].includes(state)||/^(?:down|error down)\s*\(/.test(state))return "CRITICAL";
+ if(state==="warning")return "WARNING";
+ return "UNKNOWN";
+}
+function inspectorStateMetric(label,value){
+ return metric(label,evidence(value),inspectorStateColor(value));
+}
 function inspect(p,button){
  const el=$("inspector");
  const collapse=()=>{el.hidden=true;selectedPort?.setAttribute("aria-expanded","false");selectedPort?.focus();selectedPort=null};
@@ -595,9 +605,9 @@ function inspect(p,button){
  selectedPort?.setAttribute("aria-expanded","false");selectedPort=button;button.setAttribute("aria-expanded","true");
  const close=node("button","×");close.type="button";close.className="inspector-close";close.setAttribute("aria-label","Close interface inspector");close.title="Close inspector (Escape)";close.addEventListener("click",collapse);
  const heading=node("div",undefined,"inspector-heading");heading.append(node("h3",p.name+" · Interface inspector"),close);
- const grid=node("div",undefined,"inspector-metrics");grid.append(metric("Physical state",evidence(p.physical??p.state)),metric("Protocol state",evidence(p.protocolStatus??p.protocol)),metric("Assessed health",status(p.health),status(p.health)),metric("Capacity",p.capacityMbps>=1000?p.capacityMbps/1000+" Gbps":reading(p.capacityMbps," Mbps")),metric(rateLabel("Input",p.rxBasis),rate(p.rxMbps)),metric(rateLabel("Output",p.txBasis),rate(p.txMbps)),metric("CRC counter",reading(p.crc)));
+ const grid=node("div",undefined,"inspector-metrics");grid.append(inspectorStateMetric("Physical state",p.physical??p.state),inspectorStateMetric("Protocol state",p.protocolStatus??p.protocol),metric("Assessed health",status(p.health),status(p.health)),metric("Capacity",p.capacityMbps>=1000?p.capacityMbps/1000+" Gbps":reading(p.capacityMbps," Mbps")),metric(rateLabel("Input",p.rxBasis),rate(p.rxMbps)),metric(rateLabel("Output",p.txBasis),rate(p.txMbps)),metric("CRC counter",reading(p.crc)));
  if(!inspectedDevice?.private&&activeMode!=="private"){
- const a=demoInterfaceAssessment(p);grid.append(metric("Administrative status",a.admin),metric("Operational status",a.oper),metric("Intended role",a.role),metric("Availability assessment",a.health,a.health));
+ const a=demoInterfaceAssessment(p);grid.append(inspectorStateMetric("Administrative status",a.admin),inspectorStateMetric("Operational status",a.oper),metric("Intended role",a.role),metric("Availability assessment",a.health,a.health));
  const reason=metric("Assessment reason",a.reason);reason.classList.add("inspector-reason");grid.append(reason);
  }
  if(p.kind){
