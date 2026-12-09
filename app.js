@@ -388,6 +388,63 @@ function renderSyntheticComparison(root,d,c){
  section.append(alarmDetails,node("p","Not observed does not prove clearance. CRC differences are counter changes, not rates; lower counters are treated as unknown.","muted"));root.append(section);
 }
 
+
+function demoHealthChecks(d,c){
+ const rows=[],add=(name,state,observed,expected,source,reason)=>rows.push({name,state,observed,expected,source,reason});
+ for(const [name,value] of [["CPU",d.cpu],["Memory",d.memory],["Storage",d.storage]])add(name,Number.isFinite(value)?value>=95?"CRITICAL":value>=80?"WARNING":"NORMAL":"UNKNOWN",Number.isFinite(value)?value+"%":"Unavailable","Below 80%; critical at 95%","Synthetic resource reading","Illustrative threshold; not vendor-certified.");
+ for(const [label,pattern] of [["Power supplies",/^(PSU|Power)/i],["Cooling fans",/^Fan/i]]){
+  const items=d.hardware.filter(h=>pattern.test(h.name));
+  const state=!items.length?"UNKNOWN":items.some(h=>h.state==="CRITICAL")?"CRITICAL":items.some(h=>h.state==="WARNING")?"WARNING":items.some(h=>h.state!=="NORMAL")?"UNKNOWN":"NORMAL";
+  add(label,state,items.length?items.filter(h=>h.state==="NORMAL").length+"/"+items.length+" reported normal":"No evidence","All observed components normal","Synthetic hardware inventory","Installed component count and independent redundancy not verified.");
+ }
+ const sensors=d.sensors||[];
+ if(!sensors.length)add("Temperature","UNKNOWN","Unavailable","Sensor-specific limits","Synthetic sensor inventory","No sensor samples.");
+ for(const t of sensors)add("Temperature · "+t.name,t.celsius>=t.critical?"CRITICAL":t.celsius>=t.warning?"WARNING":"NORMAL",t.celsius+" °C","Warning "+t.warning+" °C; critical "+t.critical+" °C","Synthetic sensor reading","Compared with fixture thresholds.");
+ const ports=d.ports.map(demoInterfaceAssessment),active=ports.filter(p=>p.role==="active"),fail=active.filter(p=>p.health==="CRITICAL").length,unknown=active.filter(p=>p.health==="UNKNOWN").length,unclassified=ports.filter(p=>p.role==="unknown").length;
+ add("Required active interfaces",fail?"CRITICAL":!active.length||unknown||unclassified?"UNKNOWN":"NORMAL",active.length+" active · "+fail+" failed · "+unknown+" unknown · "+unclassified+" unclassified","Active links and protocol available","Synthetic interface intent and state","Does not establish end-to-end reachability.");
+ const comparable=c?.ports||[],resets=comparable.filter(p=>p.delta===null).length,increase=comparable.reduce((n,p)=>n+(p.delta??0),0);
+ add("CRC counter increases",increase>0?"WARNING":!comparable.length||resets||comparable.length!==d.ports.length?"UNKNOWN":"NORMAL",comparable.length?increase+" observed increase · "+resets+" reset/unknown · "+comparable.length+"/"+d.ports.length+" matched":"No comparable earlier capture","No additional CRC errors","Ordered synthetic capture comparison","Resets and unmatched ports prevent a full pass.");
+ for(const [key,label] of [["peerLink","M-LAG peer-link"],["heartbeat","M-LAG heartbeat"],["dad","Dual-active detection"]])add(label,d.topology?.links?.[key]||"UNKNOWN",d.topology?.links?.[key]||"Unavailable","Normal when applicable","Synthetic topology state","Independent peer verification not performed.");
+ const alarms=d.alarms||[];
+ add("Active alarm records",alarms.some(a=>a.severity==="CRITICAL")?"CRITICAL":alarms.some(a=>a.severity==="WARNING")?"WARNING":alarms.some(a=>a.severity==="UNKNOWN")?"UNKNOWN":"NORMAL",alarms.length+" records","No warning or critical records","Synthetic alarm list","Not proof of service outage.");
+ add("SNMP trap delivery","UNKNOWN","Not tested","Verified receipt and processing","No runtime evidence","Configured targets cannot prove delivery.");
+ add("Service reachability","UNKNOWN","Not tested","End-to-end probe succeeds","No runtime evidence","Interface state alone cannot prove availability.");
+ return rows;
+}
+function renderDemoHealthChecks(d,c){
+ const root=$("health-checks-list"),rows=demoHealthChecks(d,c),summary=node("div",undefined,"finding-values health-summary");
+ for(const [state,label] of [["NORMAL","Passed"],["WARNING","Warning"],["CRITICAL","Failed"],["UNKNOWN","Unknown"]])summary.append(metric(label,rows.filter(r=>r.state===state).length,state));
+ const filter=node("select"),label=node("label","Filter results ");
+ for(const [value,title] of [["","All checks"],["NORMAL","Passed"],["WARNING","Warning"],["CRITICAL","Failed"],["UNKNOWN","Unknown"]]){const o=node("option",title);o.value=value;filter.append(o)}label.append(filter);
+ const list=node("div",undefined,"health-check-grid");
+ function draw(){list.replaceChildren(...rows.filter(r=>!filter.value||r.state===filter.value).map(r=>{
+  const el=node("article",undefined,"finding "+r.state);el.append(node("h3",r.name+" · "+({NORMAL:"PASS",WARNING:"WARNING",CRITICAL:"FAIL",UNKNOWN:"UNKNOWN"})[r.state]),node("p","Observed: "+r.observed),node("p","Expected: "+r.expected),node("p","Evidence: "+r.source,"muted"),node("p",r.reason,"muted"));return el;
+ }))}filter.addEventListener("change",draw);draw();root.replaceChildren(summary,label,list);
+}
+function demoTroubleshooting(d,p,c){
+ const a=demoInterfaceAssessment(p),delta=c?.ports.find(x=>x.name===p.name)?.delta,alarms=d.alarms.filter(x=>x.interface===p.name),actions=[],causes=[];
+ if(a.oper==="error-down"){causes.push("Protective shutdown observed; trigger requires confirmation.");actions.push("Review associated alarms and protective recovery policy before any recovery attempt.")}
+ else if(a.oper==="down"){causes.push(a.role==="active"?"Required link unavailable; cause unverified.":"Down state may be intentional; confirm role and connection.");actions.push("Verify intended role, administrative state and remote endpoint.")}
+ if(delta>0){causes.push("CRC counter increased; optics, cabling or signal quality are possible causes.");actions.push("Inspect both link endpoints and compare error counters over another interval.")}
+ if(a.protocol==="down"&&a.oper==="up"){causes.push("Physical link up, protocol down; logical configuration or remote negotiation requires review.");actions.push("Check protocol and aggregation configuration at both ends.")}
+ if(!actions.length)actions.push("Review interface state, counters and associated alarm evidence.");
+ let commands=[];
+ const safe=/^[A-Za-z0-9][A-Za-z0-9/.-]{0,63}$/.test(p.name);
+ if(/Huawei/i.test(d.model))commands=["display interface brief",...(safe?["display interface "+p.name]:[]),"display alarm active","display error-down recovery"];
+ else if(/Cisco/i.test(d.model))commands=["show interfaces status",...(safe?["show interfaces "+p.name]:[]),"show logging"];
+ else if(/Extreme/i.test(d.model))commands=["show ports information","show ports statistics","show log"];
+ return {causes,actions,commands,alarms,delta};
+}
+function renderDemoTroubleshooting(d,p,c){
+ const info=demoTroubleshooting(d,p,c),panel=node("div",undefined,"inspector-troubleshooting");
+ panel.append(node("h3","Troubleshooting guidance"),node("p","Service impact: unknown · no end-to-end dependency evidence","muted"));
+ for(const cause of info.causes)panel.append(node("p",cause));
+ const list=node("ol");for(const action of info.actions)list.append(node("li",action));panel.append(list);
+ if(info.alarms.length){const details=node("details");details.append(node("summary",info.alarms.length+" associated alarms"));for(const a of info.alarms)details.append(node("p",a.severity+" · "+a.message));panel.append(details)}
+ if(info.commands.length){const pre=node("pre",info.commands.join("\n")),copy=node("button","Copy read-only commands");copy.type="button";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(info.commands.join("\n"));copy.textContent="Copied"}catch{copy.textContent="Copy unavailable; select command text"}});panel.append(node("p","Suggested CLI commands · verify platform support","muted"),pre,copy)}
+ return panel;
+}
+
 function render(d){
  inspectedDevice=d;
  d={...d,private:activeMode==="private"&&privateAuthorized};
@@ -426,6 +483,8 @@ function render(d){
  const comparison=!d.private&&browserHistoryEnabled?syntheticComparison(d,previousSyntheticDevice(d,browserSnapshots,browserSelection)):null;
  $("findings-list").replaceChildren(...(d.private?operationalFindings(d):renderSyntheticFindings(d,comparison)));
  if(!d.private&&browserHistoryEnabled)renderSyntheticComparison($("findings-list"),d,comparison);
+ $("health-checks").hidden=d.private;
+ if(!d.private)renderDemoHealthChecks(d,comparison);
 
  renderPorts(d);
  const ns="http://www.w3.org/2000/svg";
@@ -640,7 +699,7 @@ function inspect(p,button){
   const reason=metric("Assessment reason",evidence(p.assessmentReason));reason.classList.add("inspector-reason");
   grid.append(metric("Interface type",p.kind),metric("Expected intent",evidence(p.intent)),reason);
  }
- el.replaceChildren(heading,grid);el.hidden=false;el.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();collapse()}};button.onkeydown=e=>{if(e.key==="Escape"&&selectedPort===button&&!el.hidden){e.preventDefault();collapse()}};
+ el.replaceChildren(heading,grid);if(activeMode!=="private"&&inspectedDevice){const c=browserHistoryEnabled?syntheticComparison(inspectedDevice,previousSyntheticDevice(inspectedDevice,browserSnapshots,browserSelection)):null;el.append(renderDemoTroubleshooting(inspectedDevice,p,c))}el.hidden=false;el.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();collapse()}};button.onkeydown=e=>{if(e.key==="Escape"&&selectedPort===button&&!el.hidden){e.preventDefault();collapse()}};
 }
 function preference(key,value){
  try{if(value===undefined)return localStorage.getItem("netassure-ui-"+key);localStorage.setItem("netassure-ui-"+key,value)}catch{}
