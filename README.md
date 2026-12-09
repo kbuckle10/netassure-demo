@@ -17,3 +17,9 @@ Once GitHub Pages is enabled from `main` / `(root)`, open https://kbuckle10.gith
 The private operational application is maintained separately. Only reviewed static frontend assets and fictional fixtures are published here; no private Git history is imported.
 
 GitHub Pages portfolio demonstration enabled.
+
+## Phase 2 — findings and comparisons
+
+Priority Findings combine reported interface health, associated alarm messages, directional utilization, CRC increases, CPU and memory readings, thermal limits, hardware state and redundancy evidence. Illustrative CPU/memory warning and critical thresholds are 80% and 95%; directional bandwidth warning is 90%. Findings are not proof of service impact. Interface grouping is not root-cause correlation.
+
+The comparison panel uses the nearest strictly earlier, unambiguous UTC collection timestamp for the same device ID, name and model, never import order. CRC differences require matching interface and capacity; lower counters are reported as possible reset/wrap, not negative errors. Alarm matching uses interface and message; absence does not prove clearance. Missing or ambiguous timestamps disable comparison. Use the three fictional test snapshots to review the results.
