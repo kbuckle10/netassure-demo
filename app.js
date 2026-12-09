@@ -14,18 +14,96 @@ const calculatedUtil=(bps,capacity)=>Number.isFinite(bps)&&capacity>0?
 const evidence=v=>v===null||v===undefined?"Unknown":Array.isArray(v)?v.map(evidence).join(", "):
  typeof v==="object"?Object.entries(v).map(([key,value])=>key+": "+evidence(value)).join("; "):String(v);
 let dataset,selectedPort;
+
+const demoCounterKeys=["crc","inputErrors","outputErrors","inputDiscards","outputDiscards"];
+function demoCaptureSeries(d,rows,selected){
+ const stamp=syntheticStamp(d);if(!stamp||!selected)return [];
+ const groups=new Map();
+ for(const r of rows)for(const x of r.data.devices){
+  const t=syntheticStamp(x);
+  if(x.id!==d.id||x.name!==d.name||x.model!==d.model||!t||t>stamp)continue;
+  if(!groups.has(t))groups.set(t,[]);groups.get(t).push(x);
+ }
+ if(groups.get(stamp)?.length!==1)return [];
+ return [...groups].sort(([a],[b])=>a.localeCompare(b)).map(([timestamp,items])=>({timestamp,device:items.length===1?items[0]:null}));
+}
+function demoCounterIncrease(old,p,key){
+ if(!old||!p||old.capacityMbps!==p.capacityMbps||!Number.isSafeInteger(old[key])||!Number.isSafeInteger(p[key])||p[key]<old[key])return null;
+ if((old.counterEpoch!==undefined||p.counterEpoch!==undefined)&&old.counterEpoch!==p.counterEpoch)return null;
+ return p[key]-old[key];
+}
+function demoPortSeries(captures,name,capacity){
+ let previous=null;
+ return captures.map(({timestamp,device})=>{
+  const p=device?.ports.find(x=>x.name===name&&x.capacityMbps===capacity)||null;
+  const result={timestamp,rxMbps:p?.rxMbps??null,txMbps:p?.txMbps??null,rx:p?100*p.rxMbps/capacity:null,tx:p?100*p.txMbps/capacity:null,state:p?.operStatus??p?.state??"unknown",counters:{}};
+  for(const key of demoCounterKeys)result.counters[key]={total:p?.[key]??null,increase:demoCounterIncrease(previous,p,key)};
+  previous=p;return result;
+ });
+}
+function demoKpiSeries(d,captures,name){
+ const fmt=x=>Number.isFinite(x)?x:null;
+ const series=new Map(),add=(label,unit,timestamp,value)=>{
+  if(!series.has(label))series.set(label,{unit,points:[]});series.get(label).points.push({stamp:timestamp,value:fmt(value)});
+ };
+ if(name){
+  const p=d.ports.find(x=>x.name===name);if(!p)return series;
+  for(const row of demoPortSeries(captures,name,p.capacityMbps)){
+   for(const [label,key,unit] of [["Inbound bandwidth","rxMbps"," Mbps"],["Outbound bandwidth","txMbps"," Mbps"],["Inbound utilization","rx","%"],["Outbound utilization","tx","%"]])add(label,unit,row.timestamp,row[key]);
+   for(const key of demoCounterKeys){add(key+" · cumulative","",row.timestamp,row.counters[key].total);add(key+" · increase","",row.timestamp,row.counters[key].increase)}
+   add("Operational state · up=1 / down=0","",row.timestamp,row.state==="up"?1:["down","error-down"].includes(row.state)?0:null);
+  }
+ }else{
+  const sensors=[...new Set(captures.flatMap(x=>(x.device?.sensors||[]).map(t=>t.name)))];
+  for(const {timestamp,device} of captures){
+   for(const [label,key] of [["CPU","cpu"],["Memory","memory"],["Storage","storage"]])add(label,"%",timestamp,device?.[key]);
+   add("Alarm records","",timestamp,device?.alarms.length);
+   for(const severity of ["CRITICAL","WARNING","NORMAL","UNKNOWN"])add(severity+" alarm records","",timestamp,device?device.alarms.filter(a=>a.severity===severity).length:null);
+   for(const name of sensors){const matches=device?.sensors?.filter(t=>t.name===name)||[];add("Temperature · "+name," °C",timestamp,matches.length===1?matches[0].celsius:null)}
+  }
+ }return series;
+}
+function renderDemoKpis(root,d,captures,range,port){
+ const panel=node("div",undefined,"demo-kpi-panel"),select=node("select"),chart=node("div"),label=node("label","KPI series ");
+ const filtered=captures.filter(x=>!Number(range)||Date.parse(x.timestamp)>=Date.parse(captures.at(-1)?.timestamp)-Number(range)*3600000);
+ const series=demoKpiSeries(d,captures,port);
+ const allowed=new Set(filtered.map(x=>x.timestamp));
+ const valid=[...series].filter(([,v])=>v.points.some(p=>allowed.has(p.stamp)&&Number.isFinite(p.value)));
+ panel.append(node("h3",port?"Interface KPI history":"Device KPI history"),node("p","Capture-time observations only. Missing, ambiguous or incompatible samples are gaps. Counter differences are counts, not rates; a lower counter or changed epoch is unknown. Unobserved resets cannot be ruled out.","muted"));
+ if(!valid.length){panel.append(node("p","No comparable timestamped captures for this selection. Import ordered snapshots to populate history.","muted"));root.append(panel);return}
+ for(const [name] of valid){const o=node("option",name);o.value=name;select.append(o)}label.append(select);panel.append(label,chart);root.append(panel);
+ function draw(){
+  const {unit,points:all}=series.get(select.value),points=all.filter(p=>allowed.has(p.stamp)),measured=points.filter(p=>Number.isFinite(p.value));
+  chart.replaceChildren();
+  const fmt=v=>Number.isFinite(v)?Number(v.toFixed(2)).toLocaleString()+unit:"Unknown";
+  const stats=node("div",undefined,"traffic-summary");
+  stats.append(metric("Latest observation",fmt(points.at(-1).value)),metric("Observed samples",measured.length+"/"+points.length),metric("Maximum observed",fmt(Math.max(...measured.map(p=>p.value)))));chart.append(stats);
+  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 720 200");svg.setAttribute("role","img");svg.setAttribute("aria-label",select.value+" capture history");
+  const add=(tag,attrs,text)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==undefined)e.textContent=text;svg.append(e);return e};
+  const max=Math.max(1,...measured.map(p=>p.value)),min=0,first=Date.parse(points[0].stamp),span=Date.parse(points.at(-1).stamp)-first;
+  const x=p=>span?85+(Date.parse(p.stamp)-first)*605/span:387,y=p=>155-125*(p.value-min)/(max-min);
+  for(let i=0;i<=4;i++){const yy=155-i*31.25;add("line",{x1:85,x2:690,y1:yy,y2:yy,class:"chart-grid"});add("text",{x:80,y:yy+4,"text-anchor":"end",class:"chart-label"},fmt(max*i/4))}
+  let run=[];for(const pt of [...points,{}]){if(Number.isFinite(pt.value)){run.push(pt);continue}if(run.length>1)add("polyline",{points:run.map(p=>x(p)+","+y(p)).join(" "),class:"rx-line"});run=[]}
+  const readout=node("p","Select or hover a point for exact evidence.","traffic-readout");readout.setAttribute("aria-live","polite");
+  for(const pt of measured){const text=pt.stamp+" · "+fmt(pt.value),dot=add("circle",{cx:x(pt),cy:y(pt),r:4,class:"rx-line traffic-dot",tabindex:0,"aria-label":text});const title=document.createElementNS(ns,"title");title.textContent=text;dot.append(title);for(const event of ["mouseenter","focus","click"])dot.addEventListener(event,()=>readout.textContent=text)}
+  add("text",{x:85,y:180,class:"chart-label"},points[0].stamp.slice(0,16).replace("T"," "));add("text",{x:690,y:180,"text-anchor":"end",class:"chart-label"},points.at(-1).stamp.slice(0,16).replace("T"," "));chart.append(svg,readout);
+  const details=node("details"),table=node("table"),head=node("tr");details.append(node("summary","Exact KPI observations · UTC"));for(const t of ["Collection time","Value"])head.append(node("th",t));table.append(head);for(const pt of points){const row=node("tr");row.append(node("td",pt.stamp),node("td",fmt(pt.value)));table.append(row)}details.append(table);chart.append(details);
+ }select.addEventListener("change",draw);draw();
+}
+
 function trafficChart(d){
  const el=$("chart");el.replaceChildren();
- const controls=node("div",undefined,"traffic-controls"),port=node("select"),range=node("select"),body=node("div");
+ const captures=!d.private&&browserHistoryEnabled?demoCaptureSeries(d,browserSnapshots,browserSelection):[];
+ const controls=node("div",undefined,"traffic-controls"),port=node("select"),range=node("select"),body=node("div"),kpis=node("div");
  for(const [v,label] of [["",d.private?"Choose an interface":"Aggregate"],...d.ports.map(p=>[p.name,p.name])]){const o=node("option",label);o.value=v;port.append(o)}
  for(const [v,label] of [["0","All available"],["1","1h"],["6","6h"],["24","24h"],["168","7d"],["720","30d"]]){const o=node("option",label);o.value=v;range.append(o)}
- for(const [label,control] of [["Interface",port],["Range ending at latest sample",range]]){const l=node("label",label+" ");l.append(control);controls.append(l)}el.append(controls,body);
+ for(const [label,control] of [["Interface",port],["Range ending at latest sample",range]]){const l=node("label",label+" ");l.append(control);controls.append(l)}el.append(controls,body,kpis);
  const fmt=v=>Number.isFinite(v)?(v>=1000?(v/1000).toFixed(2)+" Gbps":v.toFixed(2)+" Mbps"):"Unavailable";
  function draw(){
- body.replaceChildren();const p=d.ports.find(p=>p.name===port.value),all=p?(d.private?d.portHistory?.[p.name]:null):d.history;
+ body.replaceChildren();kpis.replaceChildren();if(!d.private)renderDemoKpis(kpis,d,captures,range.value,port.value);const p=d.ports.find(p=>p.name===port.value),all=p?(d.private?d.portHistory?.[p.name]:demoPortSeries(captures,p.name,p.capacityMbps)):d.history;
  const summary=node("div",undefined,"traffic-summary");
  if(p){for(const [label,v] of [["Current inbound",p.rxMbps],["Current outbound",p.txMbps]])summary.append(metric(rateLabel(label,label==="Current inbound"?p.rxBasis:p.txBasis),fmt(v)),metric(label+" utilization",Number.isFinite(label==="Current inbound"?p.rxUtil:p.txUtil)?pct(label==="Current inbound"?p.rxUtil:p.txUtil):p.capacityMbps>0&&Number.isFinite(v)?(100*v/p.capacityMbps).toFixed(2)+"%":"Unknown"));body.append(summary)}
- if(!Array.isArray(all)||!all.length){body.append(node("p","Historical samples unavailable for this selection. Current readings are not historical samples.","muted"));return}
+ if(!Array.isArray(all)||!all.some(x=>Number.isFinite(x.rxMbps)||Number.isFinite(x.txMbps))){body.append(node("p","Historical samples unavailable for this selection. Current readings are not historical samples.","muted"));return}
  const last=Date.parse(all.at(-1).timestamp),history=all.filter(p=>!Number(range.value)||Date.parse(p.timestamp)>=last-Number(range.value)*3600000);
  const stats=node("div",undefined,"traffic-summary");for(const [key,label] of [["rxMbps","Inbound"],["txMbps","Outbound"]]){const values=history.map(p=>p[key]).filter(Number.isFinite);stats.append(metric(label+" latest sample",fmt(history.at(-1)[key])),metric(label+" sample average",fmt(values.length?values.reduce((a,b)=>a+b,0)/values.length:null)),metric(label+" peak",fmt(values.length?Math.max(...values):null)))}body.append(stats);
  const legend=node("div",undefined,"traffic-legend");legend.append(node("span","━━ Inbound (Rx)","rx-key"),node("span","┄┄ Outbound (Tx)","tx-key"));body.append(legend,node("p",(d.private?"Comparable capture rates":"Synthetic samples")+" · UTC · "+history.length+" samples · "+history[0].timestamp+" to "+history.at(-1).timestamp,"muted"));
@@ -312,8 +390,8 @@ function syntheticComparison(d,prior){
  const ports=d.ports.map(p=>{
   const old=oldPorts.get(p.name);
   if(!old||old.capacityMbps!==p.capacityMbps)return null;
-  const delta=p.crc>=old.crc?p.crc-old.crc:null;
-  return {name:p.name,oldState:old.state,state:p.state,crcBefore:old.crc,crc:p.crc,delta,oldRx:old.rxMbps,rx:p.rxMbps};
+  const delta=demoCounterIncrease(old,p,"crc");
+  return {name:p.name,oldState:old.state,state:p.state,crcBefore:old.crc,crc:p.crc,delta,oldRx:old.rxMbps,rx:p.rxMbps,counterChanges:Object.fromEntries(demoCounterKeys.map(key=>[key,demoCounterIncrease(old,p,key)]))};
  }).filter(Boolean);
  const lifecycle=compareDemoAlarms(before.alarms,d.alarms);
  const delta=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?a-b:null;
@@ -333,16 +411,18 @@ function syntheticFindings(d,comparison){
   const change=comparison?.ports.find(x=>x.name===p.name);
   const a=demoInterfaceAssessment(p);
   const reasons=[];
+  const addedCounters=Object.entries(change?.counterChanges||{}).filter(([key,v])=>key!=="crc"&&v>0);
+  if(addedCounters.length)reasons.push(...addedCounters.map(([key,v])=>v+" new "+key));
   if(a.health==="CRITICAL")reasons.push(a.reason);
   if(["CRITICAL","WARNING"].includes(p.health))reasons.push("Reported health "+p.health);
   if(p.state==="down")reasons.push("Link down");
   if(change?.delta>0)reasons.push(change.delta+" new CRC errors");
   const utilization=Math.max(p.rxMbps,p.txMbps)/p.capacityMbps*100;
   if(utilization>=90)reasons.push(utilization.toFixed(1)+"% directional utilization");
-  if(!alarms.length&&a.health!=="CRITICAL"&&!["CRITICAL","WARNING"].includes(p.health)&&!(change?.delta>0)&&utilization<90)continue;
-  const severity=[p.health,a.health==="CRITICAL"?"CRITICAL":"NORMAL",...alarms.map(a=>a.severity),change?.delta>0||utilization>=90?"WARNING":"NORMAL"].sort((a,b)=>(demoSeverityRank[b]||0)-(demoSeverityRank[a]||0))[0];
-  const title=alarms.length?"Interface alarm group":change?.delta>0?"Increasing CRC counter":utilization>=90?"High bandwidth utilization":"Interface health concern";
-  const action=change?.delta>0?"Inspect both link endpoints, optics and cabling; compare subsequent CRC counters.":p.state==="down"?"Confirm intended state and remote connectivity before recovery.":utilization>=90?"Review traffic demand, capacity and sustained utilization.":"Inspect interface evidence and associated alarms.";
+  if(!alarms.length&&a.health!=="CRITICAL"&&!["CRITICAL","WARNING"].includes(p.health)&&!(change?.delta>0)&&!addedCounters.length&&utilization<90)continue;
+  const severity=[p.health,a.health==="CRITICAL"?"CRITICAL":"NORMAL",...alarms.map(a=>a.severity),change?.delta>0||addedCounters.length||utilization>=90?"WARNING":"NORMAL"].sort((a,b)=>(demoSeverityRank[b]||0)-(demoSeverityRank[a]||0))[0];
+  const title=alarms.length?"Interface alarm group":change?.delta>0?"Increasing CRC counter":addedCounters.length?"Increasing error/discard counters":utilization>=90?"High bandwidth utilization":"Interface health concern";
+  const action=addedCounters.length?"Review error and discard direction, congestion and queue evidence; compare the next capture.":change?.delta>0?"Inspect both link endpoints, optics and cabling; compare subsequent CRC counters.":p.state==="down"?"Confirm intended state and remote connectivity before recovery.":utilization>=90?"Review traffic demand, capacity and sustained utilization.":"Inspect interface evidence and associated alarms.";
   add(severity,title,p.name,[...reasons,...alarms.map(a=>a.message)].join(" · ")||"Alarm observed","Role: "+a.role+" · service impact unverified",action,"Synthetic interface and alarm evidence"+(change?.delta>0?" · ordered capture comparison":""),alarms,p.name);
  }
  for(const t of d.sensors||[]){
@@ -381,9 +461,9 @@ function renderSyntheticComparison(root,d,c){
  values.append(metric("CPU change",fmt(c.cpu)),metric("Memory change",fmt(c.memory)),metric("Alarm records",old.alarms.length+" → "+d.alarms.length),metric("New / persistent / not observed",c.newAlarms.length+" / "+c.persistent.length+" / "+c.absent.length));
  section.append(values);
  if(c.ambiguous.length)section.append(node("p",c.ambiguous.length+" alarm records have ambiguous identities; excluded from lifecycle counts.","muted"));
- const changes=c.ports.filter(p=>p.delta===null||p.delta>0||p.oldState!==p.state);
+ const changes=c.ports.filter(p=>p.delta===null||p.delta>0||p.oldState!==p.state||Object.values(p.counterChanges||{}).some(v=>v>0));
  const details=node("details");details.append(node("summary",changes.length+" interface counter or state changes"));
- for(const p of changes)details.append(node("p",p.name+" · "+p.oldState+" → "+p.state+" · CRC "+p.crcBefore+" → "+p.crc+" · "+(p.delta===null?"Reset/wrap possible; increase unknown":"Increase "+p.delta)));
+ for(const p of changes)details.append(node("p",p.name+" · "+p.oldState+" → "+p.state+" · CRC "+p.crcBefore+" → "+p.crc+" · "+(p.delta===null?"Reset/wrap possible; increase unknown":"Increase "+p.delta)+" · "+Object.entries(p.counterChanges||{}).filter(([key])=>key!=="crc").map(([key,v])=>key+": "+(v===null?"Unknown":v)).join(" · ")));
  if(!changes.length)details.append(node("p","No CRC increases or state changes among comparable interfaces."));
  section.append(details);
  const alarmDetails=node("details");alarmDetails.append(node("summary","Alarm lifecycle comparison"));
@@ -836,6 +916,8 @@ function validate(data){
   ids.add(d.id);const ports=new Set();
   for(const p of d.ports){
    if(!obj(p)||!str(p.name)||ports.has(p.name)||!["up","down","unknown"].includes(p.state)||!healths.includes(p.health)||!num(p.capacityMbps)||p.capacityMbps===0||!num(p.rxMbps)||!num(p.txMbps)||p.rxMbps>p.capacityMbps||p.txMbps>p.capacityMbps||!Number.isSafeInteger(p.crc)||p.crc<0)fail();
+   for(const key of ["inputErrors","outputErrors","inputDiscards","outputDiscards"])if(p[key]!==undefined&&(!Number.isSafeInteger(p[key])||p[key]<0))fail();
+   if(p.counterEpoch!==undefined&&!str(p.counterEpoch))fail();
    if(p.adminStatus!==undefined&&!["up","down","unknown"].includes(p.adminStatus))fail();
    if(p.operStatus!==undefined&&!["up","down","error-down","unknown"].includes(p.operStatus))fail();
    if(p.protocolStatus!==undefined&&!["up","down","unknown"].includes(p.protocolStatus))fail();
