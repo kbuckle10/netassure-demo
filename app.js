@@ -1,3 +1,40 @@
+
+function ciRelationships(devices,d){
+ const rows=d.ports.map(p=>({kind:"Component",local:p.name,remoteDevice:d.name,remotePort:p.name,state:"Inventory observed",source:"Local interface inventory"}));
+ for(const n of d.neighbors||[]){
+  if(n.protocol.toUpperCase()!=="LLDP")continue;
+  const local=d.ports.some(p=>p.name===n.local),matches=devices.filter(x=>x.name===n.name&&x.id!==d.id);
+  const peer=matches.length===1?matches[0]:null,remote=peer?.ports.some(p=>p.name===n.remote);
+  const reciprocal=local&&remote&&(peer.neighbors||[]).some(x=>x.protocol.toUpperCase()==="LLDP"&&x.name===d.name&&x.local===n.remote&&x.remote===n.local);
+  rows.push({kind:"Connected to",local:n.local||"Unknown",remoteDevice:n.name,remotePort:n.remote,state:reciprocal?"Reciprocal evidence":!local?"Local port unresolved":matches.length>1?"Ambiguous peer":!peer?"Discovered neighbor":!remote?"Remote port unresolved":"One-sided evidence",source:"LLDP"});
+ }
+ return rows;
+}
+function ciDrift(d,previous){
+ if(!previous)return null;
+ const key=n=>JSON.stringify([n.local||null,n.name,n.remote]);
+ const links=x=>new Map((x.neighbors||[]).filter(n=>n.protocol.toUpperCase()==="LLDP").map(n=>[key(n),n]));
+ const old=links(previous),now=links(d);
+ return [...[...now].filter(([k])=>!old.has(k)).map(([,n])=>({state:"New observation",n})),...[...old].filter(([k])=>!now.has(k)).map(([,n])=>({state:"Not observed in current capture",n}))];
+}
+function renderAssetInventory(d){
+ const root=$("asset-inventory-content"),rel=$("ci-relationships-content"),devices=dataset?.devices||[d],rows=ciRelationships(devices,d),neighbors=rows.filter(r=>r.kind==="Connected to");
+ const kpis=node("div",undefined,"finding-values");kpis.append(metric("Collected device CIs",devices.length),metric("Local interface CIs",d.ports.length),metric("LLDP observations",neighbors.length),metric("Reciprocal observations",neighbors.filter(r=>r.state==="Reciprocal evidence").length));
+ const table=node("table",undefined,"ci-table"),head=node("tr");for(const label of ["CI name","Model","Class","Interfaces","Source"])head.append(node("th",label));table.append(head);
+ for(const dev of devices){const row=node("tr"),cell=node("td"),button=node("button",dev.name);button.type="button";button.addEventListener("click",()=>{$("device").value=dev.id;render(dev);focusEvidence($("asset-inventory"))});cell.append(button);row.append(cell,node("td",dev.model),node("td","Computer System (proposed)"),node("td",dev.ports.length),node("td","Synthetic snapshot"));table.append(row)}
+ const scroll=node("div",undefined,"ci-table-scroll");scroll.append(table);
+ root.replaceChildren(kpis,scroll,node("p","CI identity: dataset device ID + name + model. Serial number, owner, site and finance-system identifiers require separate verified records.","muted"));
+ const tools=node("div",undefined,"ci-controls"),filter=node("select"),search=node("input"),kind=node("label","Relationship "),query=node("label","Search ");
+ for(const [v,l] of [["Connected to","LLDP connectivity"],["Component","Device components"],["","All relationships"]]){const o=node("option",l);o.value=v;filter.append(o)}kind.append(filter);search.type="search";search.placeholder="Interface or CI";query.append(search);tools.append(kind,query);
+ const graph=node("div",undefined,"ci-graph"),hub=node("div",d.name,"ci-hub");graph.append(hub);
+ const branches=node("div",undefined,"ci-branches");for(const r of neighbors.slice(0,24)){const tile=node("button",undefined,"ci-neighbor");tile.type="button";tile.append(node("strong",r.remoteDevice),node("small",r.local+" ↔ "+r.remotePort),node("span",r.state,r.state==="Reciprocal evidence"?"NORMAL":"UNKNOWN"));tile.addEventListener("click",()=>{filter.value="Connected to";search.value=r.remoteDevice;draw();focusEvidence(results)});branches.append(tile)}graph.append(branches);
+ if(!neighbors.length)graph.append(node("p","No LLDP observations supplied. Connectivity remains unknown.","UNKNOWN"));
+ const results=node("div",undefined,"ci-table-scroll");
+ function draw(){const t=node("table",undefined,"ci-table"),h=node("tr");for(const l of ["Relationship","Local interface","Related CI","Remote interface","Evidence state","Source"])h.append(node("th",l));t.append(h);const q=search.value.toLowerCase();for(const r of rows.filter(r=>(!filter.value||r.kind===filter.value)&&Object.values(r).join(" ").toLowerCase().includes(q))){const tr=node("tr"),cell=node("td"),known=d.ports.some(p=>p.name===r.local);if(known){const button=node("button",r.local);button.type="button";button.addEventListener("click",()=>openPort(r.local));cell.append(button)}else cell.append(node("span",r.local));tr.append(node("td",r.kind),cell,node("td",r.remoteDevice),node("td",r.remotePort),node("td",r.state,r.state==="Reciprocal evidence"?"NORMAL":r.kind==="Connected to"?"UNKNOWN":undefined),node("td",r.source));t.append(tr)}results.replaceChildren(t)}
+ filter.addEventListener("change",draw);search.addEventListener("input",draw);draw();
+ const drift=node("div",undefined,"finding"),changes=ciDrift(d,browserHistoryEnabled?previousSyntheticDevice(d,browserSnapshots,browserSelection):null);drift.append(node("h3","Configuration drift · LLDP"));if(changes===null)drift.append(node("p","No comparable earlier timestamped capture.","UNKNOWN"));else if(!changes.length)drift.append(node("p","No differences in supplied LLDP observations; completeness unverified."));else for(const x of changes)drift.append(node("p",x.state+" · "+(x.n.local||"Unknown")+" ↔ "+x.n.name+" / "+x.n.remote));drift.append(node("p","Missing observations are not automatic CMDB deletions.","muted"));
+ rel.replaceChildren(node("p","Selected device: "+d.name),graph,tools,results,drift,node("p","Connectivity is not a directional service dependency. Reciprocal LLDP is corroborating snapshot evidence, not a live path test. No CMDB writes.","muted"));
+}
 function resourceHealth(v,w=80,c=95){return !Number.isFinite(v)||!Number.isFinite(w)||!Number.isFinite(c)||w>=c?"UNKNOWN":v>=c?"CRITICAL":v>=w?"WARNING":"NORMAL"}
 
 const assetFinancialEdits=new Map();
@@ -837,6 +874,8 @@ function render(d){
 
  $("asset-finance").hidden=d.private;
  if(!d.private)renderAssetFinance(d);
+ $("asset-inventory").hidden=d.private;$("ci-relationships").hidden=d.private;
+ if(!d.private)renderAssetInventory(d);
  renderPorts(d);
  const ns="http://www.w3.org/2000/svg";
  function gauge(label,v){const state=d.private?"UNKNOWN":resourceHealth(v),el=node("div",undefined,"gauge "+state),svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" "+pct(v));for(const cls of ["gauge-track","gauge-value"]){const c=document.createElementNS(ns,"circle");for(const [k,val] of Object.entries({cx:50,cy:50,r:40,class:cls,fill:"none","stroke-width":9}))c.setAttribute(k,val);if(cls==="gauge-value"){c.setAttribute("pathLength","100");c.setAttribute("stroke-dasharray",Number.isFinite(v)?Math.max(0,Math.min(100,v))+" 100":"100 100");c.setAttribute("transform","rotate(-90 50 50)")}svg.append(c)}const t=document.createElementNS(ns,"text");t.setAttribute("x",50);t.setAttribute("y",55);t.setAttribute("text-anchor","middle");t.textContent=Number.isFinite(v)?pct(v):"?";svg.append(t);el.append(svg,node("strong",label),node("small",Number.isFinite(v)?state==="UNKNOWN"?"Threshold unverified":state+" · 80 / 95%":"Unavailable",state));return el}
