@@ -510,6 +510,30 @@ function demoRedundancy(d){
  });
  return {mlag,lacp,stp,groups:assessments,stpPorts};
 }
+
+function demoVlanDependencies(d){
+ const groups=new Map(demoRedundancy(d).groups.map(g=>[g.name,g]));
+ return (d.vlanDependencies||[]).map(v=>{
+  const paths=v.aggregates.map(name=>{const g=groups.get(name);return {name,state:g?.state??"UNKNOWN",planned:g?.planned??null,available:g?.available??null,unknown:g?.unknown??null}});
+  const state=paths.some(p=>p.state==="CRITICAL")?"CRITICAL":paths.some(p=>p.state==="WARNING")?"WARNING":paths.some(p=>p.state==="UNKNOWN")?"UNKNOWN":"NORMAL";
+  return {...v,paths,state};
+ });
+}
+function renderVlanDependencies(root,d){
+ const rows=demoVlanDependencies(d);
+ const panel=node("article",undefined,"finding vlan-dependencies");
+ panel.append(node("h3","VLAN and LACP dependencies"),node("p","Documented synthetic VLAN assignments, correlated with observed local aggregate membership. VLAN forwarding and remote service availability are not established.","muted"));
+ if(!rows.length){panel.append(node("p","No approved VLAN-to-aggregate mapping supplied.","muted"));root.append(panel);return}
+ const groups=[...new Set(rows.flatMap(r=>r.aggregates))],scroll=node("div",undefined,"vlan-matrix-scroll"),table=node("table"),head=node("tr");
+ for(const title of ["Traffic / VLAN","Tagging",...groups,"Local path concern"])head.append(node("th",title));table.append(head);
+ for(const v of rows){
+  const tr=node("tr");tr.append(node("td",v.name+" · VLAN "+v.vlanId),node("td",v.tagging));
+  for(const name of groups){const path=v.paths.find(p=>p.name===name),td=node("td");if(path){const button=node("button",path.state,"vlan-path "+path.state);button.type="button";button.title="View "+name+" aggregate evidence";button.addEventListener("click",()=>{const card=[...root.querySelectorAll("[data-lacp-group]")].find(e=>e.dataset.lacpGroup===name);focusEvidence(card)});td.append(button)}else td.textContent="—";tr.append(td)}
+  tr.append(node("td",v.state,v.state));table.append(tr);
+ }
+ scroll.append(table);panel.append(scroll,node("p","Status is the highest concern among mapped local aggregates, not a VLAN outage verdict. Alternative paths, tagging, STP and remote forwarding require verification.","muted"));root.append(panel);
+}
+
 function renderRedundancySummary(root,d,r){
  const labels={present:"Detected",absent:"NOT APPLICABLE",unknown:"UNKNOWN"},summary=node("div",undefined,"finding-values");
  for(const [name,key] of [["M-LAG / DFS","mlag"],["LACP / link aggregation","lacp"],["Spanning Tree","stp"]])summary.append(metric(name,labels[r[key]],r[key]==="unknown"?"UNKNOWN":undefined));
@@ -517,10 +541,11 @@ function renderRedundancySummary(root,d,r){
  if(r.mlag==="absent")root.append(node("p","M-LAG explicitly not configured. DAD, peer-link and heartbeat checks are not applicable."));
  if(r.mlag==="unknown")root.append(node("p","M-LAG applicability unknown; no peer relationship is inferred.","muted"));
  for(const g of r.groups){
-  const card=node("article",undefined,"finding "+g.state);card.append(node("h3","LACP · "+g.name+" · "+g.state));
+  const card=node("article",undefined,"finding "+g.state);card.dataset.lacpGroup=g.name;card.append(node("h3","LACP · "+g.name+" · "+g.state));
   const values=node("div",undefined,"finding-values");values.append(metric("Expected members",g.expectedCount),metric("Selected expected members",g.selectedCount),metric("Confirmed selected capacity / expected",rate(g.available)+" / "+rate(g.planned)));card.append(values);
   const bank=node("div",undefined,"lacp-members");for(const m of g.members){const tile=node("div",undefined,"member "+(m.state==="Selected"?"NORMAL":m.state==="Unknown"?"UNKNOWN":m.expected?"WARNING":"NORMAL"));tile.append(node("strong",m.port),node("span",m.state+" · "+rate(m.capacityMbps)),node("small",m.expected?"Expected active":"Not required active"));bank.append(tile)}card.append(bank,node("p","Expected capacity not confirmed selected: "+(g.planned?((g.planned-g.available)/g.planned*100).toFixed(1)+"%":"Unknown")+" · Unknown members: "+g.unknown+". Selected capacity is nominal, not measured throughput or service availability.","muted"));root.append(card);
  }
+ renderVlanDependencies(root,d);
  if(r.stp==="present"){
   const card=node("article",undefined,"finding");card.append(node("h3","Spanning Tree · observed port roles"));
   if(!r.stpPorts.length)card.append(node("p","Configured; operational port evidence missing.","muted"));
@@ -1061,6 +1086,10 @@ function validate(data){
     if(!list(r.stp.ports,512)||r.stp.configured===false&&r.stp.ports.length)fail();
     const seen=new Set();for(const p of r.stp.ports){if(!obj(p)||!ports.has(p.port)||seen.has(p.port)||!["root","designated","alternate","backup","unknown"].includes(p.role)||!["forwarding","discarding","learning","disabled","unknown"].includes(p.state))fail();seen.add(p.port)}
    }
+  }
+  if(d.vlanDependencies!==undefined){
+   if(!list(d.vlanDependencies,256))fail();const vlanIds=new Set(),groups=new Set((d.redundancy?.lacp?.groups||[]).map(g=>g.name));
+   for(const v of d.vlanDependencies){if(!obj(v)||!str(v.name)||!Number.isInteger(v.vlanId)||v.vlanId<1||v.vlanId>4094||vlanIds.has(v.vlanId)||!["tagged","untagged","unknown"].includes(v.tagging)||!list(v.aggregates,128)||!v.aggregates.length||new Set(v.aggregates).size!==v.aggregates.length||v.aggregates.some(g=>!groups.has(g)))fail();vlanIds.add(v.vlanId)}
   }
   if(d.services!==undefined){
    if(!list(d.services,128))fail();const names=new Set(),groupNames=new Set((d.redundancy?.lacp?.groups||[]).map(g=>g.name));
