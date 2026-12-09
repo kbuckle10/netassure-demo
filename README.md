@@ -15,3 +15,5 @@ Once GitHub Pages is enabled from `main` / `(root)`, open https://kbuckle10.gith
 **Never import production captures, credentials, or confidential information.** A synthetic marker is not proof of sanitization. This is a public demonstration, not an operational monitoring service.
 
 The private operational application is maintained separately. Only reviewed static frontend assets and fictional fixtures are published here; no private Git history is imported.
+
+GitHub Pages portfolio demonstration enabled.
