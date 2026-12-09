@@ -1,3 +1,32 @@
+
+const assetFinancialEdits=new Map();
+function assetFinance(v){
+ const n=k=>{const x=v[k];return x===null||x===undefined||String(x).trim()===""?null:Number.isFinite(Number(x))&&Number(x)>=0?Number(x):null};
+ const price=n("price"),tax=n("tax"),life=n("life"),age=n("age"),residual=n("residual");
+ const total=price===null||tax===null?null:price*(1+tax/100);
+ const eligible=v.ownership==="Purchase"&&v.fixed==="Yes";
+ const annual=eligible&&total!==null&&life!==null&&life>0&&residual!==null&&residual<=total?(total-residual)/life:null;
+ const book=annual!==null&&age!==null?Math.max(residual,total-annual*Math.min(age,life)):null;
+ const costs=["installationCost","licenseCost","maintenanceCost","transportCost","sparesCost"].map(n);
+ return {total,taxAmount:total===null?null:total-price,annual,book,accumulated:book===null?null:total-book,tco:total===null||costs.some(x=>x===null)?null:total+costs.reduce((a,b)=>a+b,0)};
+}
+function renderAssetFinance(d){
+ const root=$("asset-finance-content"),key=JSON.stringify([d.id,d.name,d.model]);
+ const defaults={ownership:"Purchase",fixed:"Yes",costCenter:"Network Infrastructure",budget:"LAB-CAPEX",project:"LAB-001",requisition:"",order:"",invoice:"",currency:"USD",price:"15000",tax:"0",life:"5",age:"2",residual:"0",market:"",credit:"0",account:"",installationCost:"0",licenseCost:"0",maintenanceCost:"0",transportCost:"0",sparesCost:"0"};
+ const v=assetFinancialEdits.get(key)||{...defaults};assetFinancialEdits.set(key,v);
+ const cards=node("div",undefined,"asset-finance-kpis"),fields=node("div",undefined,"asset-finance-grid"),extras=node("div",undefined,"asset-finance-grid");
+ const money=x=>x===null||!Number.isFinite(x)?"Not available":x.toLocaleString("en-US",{style:"currency",currency:v.currency});
+ const readouts={};
+ function draw(){const r=assetFinance(v);cards.replaceChildren(...[["Total price (including sales tax)",r.total],["Annual depreciation",r.annual],["Book value",r.book],["Accumulated depreciation",r.accumulated],["Illustrative TCO",r.tco]].map(([l,n])=>metric(l,money(n))));readouts.taxAmount.value=money(r.taxAmount);readouts.total.value=money(r.total);}
+ function field(parent,label,k,options,numeric=false){const wrap=node("label",label),el=node(options?"select":"input");if(options)for(const o of options){const opt=node("option",o);opt.value=o;el.append(opt)}else{el.type=numeric?"number":"text";if(numeric){el.min="0";el.step="any"}}el.value=v[k];el.addEventListener("input",()=>{v[k]=el.value;draw()});wrap.append(el);parent.append(wrap);}
+ field(fields,"Ownership","ownership",["Purchase","Lease","Rental","Loan"]);field(fields,"Fixed asset","fixed",["Yes","No"]);
+ for(const [l,k] of [["Cost center","costCenter"],["Budget code","budget"],["Project","project"],["Requisition","requisition"],["Order","order"],["Invoice","invoice"],["Unit price","price"],["Sales tax %","tax"],["Useful life years","life"],["Age years","age"],["Residual value","residual"],["Market value","market"],["Tax credit","credit"],["Accounting code","account"]])field(fields,l,k,null,["price","tax","life","age","residual","market","credit"].includes(k));
+ field(fields,"Currency","currency",["USD","JMD","TTD","EUR","GBP"]);
+ for(const [l,k] of [["Sales tax amount","taxAmount"],["Total Price (read-only)","total"]]){const wrap=node("label",l),el=node("input");el.readOnly=true;readouts[k]=el;wrap.append(el);fields.append(wrap)}
+ for(const [l,k] of [["Installation","installationCost"],["Licensing","licenseCost"],["Maintenance","maintenanceCost"],["Transportation","transportCost"],["Spare parts","sparesCost"]])field(extras,l,k,null,true);
+ const reset=node("button","Reset sample financials");reset.type="button";reset.addEventListener("click",()=>{assetFinancialEdits.delete(key);renderAssetFinance(d)});
+ root.replaceChildren(node("p",d.name+" · "+d.model),node("p","Fictional financial inputs only. Session-only edits, separate from imported telemetry.","muted"),cards,fields,node("h3","Additional cost entries (same currency)"),extras,node("p","Illustrative straight-line calculation assumes capitalized tax and purchased fixed asset. Tax credit and market value are informational. Currency selection changes display only; no conversion. Lease accounting is not modeled.","muted"),reset);draw();
+}
 function osiBadge(label,layer){const names={1:"Physical",2:"Data Link",3:"Network",4:"Transport",7:"Application"};const el=node("span",label,"osi-badge");el.title=layer.map(n=>"Layer "+n+" — "+names[n]).join("; ");el.setAttribute("aria-label",el.title);return el}
 function osiHeading(tag,label,layers){const el=node(tag,label);if(layers.length)el.append(osiBadge(layers.map(n=>"L"+n).join(" / "),layers));return el}
 function osiLayers(label){const s=label.toLowerCase();if(/^(cpu|memory|storage|power supplies|cooling fans|temperature|hardware|active alarms|alarm records)/.test(s))return [];if(/\b(crc|fcs)\b/.test(s))return [2];if(/required active interfaces|interface availability/.test(s))return [1,2];if(/\b(sfp|optical|transceiver|physical link)\b/.test(s))return [1];if(/\b(lacp|m.lag|dfs|stp|spanning tree|vlan|lldp|static lag|vpc|erps)\b/.test(s))return [2];if(/\b(ospf|bgp|isis|is-is|vrrp|hsrp|ecmp|ip reachability|icmp)\b/.test(s))return [3];if(/\b(tcp|udp|transport)\b/.test(s))return [4];if(/\b(snmp|ssh|http|api)\b/.test(s))return [7];return []}
@@ -805,6 +834,8 @@ function render(d){
  $("service-impact").hidden=d.private;
  if(!d.private)renderDemoServices(d);
 
+ $("asset-finance").hidden=d.private;
+ if(!d.private)renderAssetFinance(d);
  renderPorts(d);
  const ns="http://www.w3.org/2000/svg";
  function gauge(label,v){const el=node("div",undefined,"gauge"),svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" "+pct(v));for(const cls of ["gauge-track","gauge-value"]){const c=document.createElementNS(ns,"circle");for(const [k,val] of Object.entries({cx:50,cy:50,r:40,class:cls,fill:"none","stroke-width":9}))c.setAttribute(k,val);if(cls==="gauge-value"){c.setAttribute("pathLength","100");c.setAttribute("stroke-dasharray",Number.isFinite(v)?v+" 100":"0 100");c.setAttribute("transform","rotate(-90 50 50)")}svg.append(c)}const t=document.createElementNS(ns,"text");t.setAttribute("x",50);t.setAttribute("y",55);t.setAttribute("text-anchor","middle");t.textContent=Number.isFinite(v)?pct(v):"?";svg.append(t);el.append(svg,node("strong",label),node("small",Number.isFinite(v)?"Observed utilization":"Unavailable","muted"));return el}
