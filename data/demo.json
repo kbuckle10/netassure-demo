@@ -1028,7 +1028,63 @@
             }
           ]
         }
-      }
+      },
+      "services": [
+        {
+          "name": "Fictional storage access",
+          "minAvailablePaths": 1,
+          "paths": [
+            {
+              "name": "Primary",
+              "resources": [
+                {
+                  "kind": "interface",
+                  "name": "25GE1/0/4"
+                }
+              ]
+            },
+            {
+              "name": "Secondary",
+              "resources": [
+                {
+                  "kind": "interface",
+                  "name": "25GE1/0/2"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Fictional maintenance network",
+          "minAvailablePaths": 1,
+          "paths": [
+            {
+              "name": "Required local link",
+              "resources": [
+                {
+                  "kind": "interface",
+                  "name": "25GE1/0/2"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Fictional inter-switch transport",
+          "minAvailablePaths": 1,
+          "paths": [
+            {
+              "name": "Aggregate",
+              "resources": [
+                {
+                  "kind": "lacp",
+                  "name": "Eth-Trunk0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "vrp",
@@ -1251,7 +1307,33 @@
             }
           ]
         }
-      }
+      },
+      "services": [
+        {
+          "name": "Fictional upstream access",
+          "minAvailablePaths": 1,
+          "paths": [
+            {
+              "name": "Forwarding path",
+              "resources": [
+                {
+                  "kind": "interface",
+                  "name": "GigabitEthernet0/0/2"
+                }
+              ]
+            },
+            {
+              "name": "STP alternate",
+              "resources": [
+                {
+                  "kind": "interface",
+                  "name": "GigabitEthernet0/0/3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "ios",
@@ -1721,7 +1803,24 @@
         "stp": {
           "configured": null
         }
-      }
+      },
+      "services": [
+        {
+          "name": "Fictional application access",
+          "minAvailablePaths": 1,
+          "paths": [
+            {
+              "name": "Aggregated access",
+              "resources": [
+                {
+                  "kind": "lacp",
+                  "name": "Port-channel1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "exos",
