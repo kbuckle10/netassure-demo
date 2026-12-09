@@ -210,3 +210,5 @@ button,select{padding:5px 8px}
 @media(max-width:1150px){.asset-finance-kpis,.asset-finance-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:720px){.asset-finance-kpis,.asset-finance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-finance-kpis .metric strong{font-size:18px}}
 @media(max-width:380px){.asset-finance-kpis,.asset-finance-grid{grid-template-columns:minmax(0,1fr)}}
+
+.section-osi{font-size:11px;font-weight:650;line-height:16px;padding:1px 6px;color:var(--accent);border-color:var(--accent);opacity:1;vertical-align:middle;margin-left:8px;letter-spacing:.01em}
