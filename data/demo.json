@@ -1878,6 +1878,15 @@
             "Port-channel1"
           ]
         }
+      ],
+      "neighbors": [
+        {
+          "name": "DEMO-EXOS",
+          "protocol": "LLDP",
+          "local": "GigabitEthernet1/0/2",
+          "remote": "2",
+          "role": "Switch"
+        }
       ]
     },
     {
@@ -2329,7 +2338,23 @@
         "stp": {
           "configured": false
         }
-      }
+      },
+      "neighbors": [
+        {
+          "name": "DEMO-IOS",
+          "protocol": "LLDP",
+          "local": "2",
+          "remote": "GigabitEthernet1/0/2",
+          "role": "Switch"
+        },
+        {
+          "name": "DEMO-EDGE-UNKNOWN",
+          "protocol": "LLDP",
+          "local": "3",
+          "remote": "eth0",
+          "role": "Neighbor"
+        }
+      ]
     }
   ]
 }
