@@ -646,6 +646,33 @@ function renderDemoTroubleshooting(d,p,c){
  return panel;
 }
 
+
+function overviewPortEvidence(d,state){
+ return d.ports.filter(p=>status(p.health)===state);
+}
+function focusEvidence(el){
+ if(!el)return;
+ if(!el.hasAttribute("tabindex"))el.tabIndex=-1;
+ el.scrollIntoView({block:"start"});el.focus({preventScroll:true});
+}
+function showOverviewEvidence(d,state){
+ const ports=overviewPortEvidence(d,state),root=$("findings-list");
+ if(!root)return;
+ root.querySelector(".overview-evidence")?.remove();
+ const panel=node("article",undefined,"finding overview-evidence "+state);
+ panel.append(node("h3",state+" · Overview port evidence"),node("p",ports.length+" interface(s) with reported "+state.toLowerCase()+" health. This is the basis of the port-only overview, not a complete device verdict.","muted"));
+ for(const p of ports){
+  const row=node("div",undefined,"overview-evidence-row"),button=node("button",p.name+" · Inspect interface");button.type="button";button.addEventListener("click",()=>openPort(p.name));
+  const a=demoInterfaceAssessment(p);row.append(button,node("span",a.label+" · "+a.reason,"muted"));panel.append(row);
+ }
+ if(!ports.length)panel.append(node("p",d.ports.length?"No interfaces with this reported health status.":"No interface evidence available."));
+ const close=node("button","Dismiss overview evidence");close.type="button";close.addEventListener("click",()=>{panel.remove();$("overview-verdict-link")?.focus()});panel.append(close);root.prepend(panel);focusEvidence(panel);
+}
+function overviewMetric(label,value,cls,action){
+ const el=metric(label,value,cls),button=node("button",undefined,"overview-metric");
+ button.type="button";button.append(...el.childNodes);button.setAttribute("aria-label",label+": "+value+". View supporting evidence");button.addEventListener("click",action);el.replaceChildren(button);return el;
+}
+
 function render(d){
  inspectedDevice=d;
  d={...d,private:activeMode==="private"&&privateAuthorized};
@@ -655,6 +682,10 @@ function render(d){
  const verdict=d.private?status(d.verdict):counts.CRITICAL?"CRITICAL":counts.WARNING?"WARNING":counts.UNKNOWN||!d.ports.length?"UNKNOWN":"NORMAL";
  $("verdict").className="verdict-panel "+verdict;
  $("verdict").replaceChildren(node("div",verdict,"verdict-word"),node("div",d.model+" · "+d.name,"verdict-device"),node("p",d.private?"Saved capture · "+formatTime(d.collectedAt)+" · "+d.unresolved.length+" unresolved mandatory assessments.":counts.CRITICAL+" critical, "+counts.WARNING+" warning and "+counts.UNKNOWN+" unresolved port assessments. Port evidence only; not a complete device verdict.","muted"));
+ if(!d.private){
+  const original=$("verdict").querySelector(".verdict-word"),button=node("button",undefined,"verdict-word overview-verdict-link");
+  button.type="button";button.id="overview-verdict-link";button.append(node("span",verdict),node("small","View supporting evidence ↗"));button.setAttribute("aria-label",verdict+" — view overview port evidence");button.addEventListener("click",()=>showOverviewEvidence(d,verdict));original.replaceWith(button);
+ }
  const coverage=d.interfaceCoverage;
  const percent=(n,total)=>total?Math.round(100*n/total)+"% ("+n+"/"+total+")":"Unknown";
  if(d.private&&coverage){
@@ -665,9 +696,9 @@ function render(d){
    metric("Observed active alarms",d.alarms.length));
   $("kpis").append(node("p",coverage.missingIntent+" observed interfaces lack configured intent. "+
    "Known link states do not establish interface health.","coverage-note"));
- }else $("kpis").replaceChildren(metric("Critical ports",counts.CRITICAL,"CRITICAL"),metric("Warning ports",counts.WARNING,"WARNING"),
-   metric("Active demo alarms",d.alarms.length),metric("Unknown ports",counts.UNKNOWN,"UNKNOWN"),
-   metric("Port assessment coverage",d.ports.length?Math.round(100*(d.ports.length-counts.UNKNOWN)/d.ports.length)+"%":"Unavailable"));
+ }else $("kpis").replaceChildren(overviewMetric("Critical ports",counts.CRITICAL,"CRITICAL",()=>showOverviewEvidence(d,"CRITICAL")),overviewMetric("Warning ports",counts.WARNING,"WARNING",()=>showOverviewEvidence(d,"WARNING")),
+   overviewMetric("Active demo alarms",d.alarms.length,undefined,()=>focusEvidence($("alarms"))),overviewMetric("Unknown ports",counts.UNKNOWN,"UNKNOWN",()=>showOverviewEvidence(d,"UNKNOWN")),
+   overviewMetric("Port assessment coverage",d.ports.length?Math.round(100*(d.ports.length-counts.UNKNOWN)/d.ports.length)+"%":"Unavailable",undefined,()=>focusEvidence($("interfaces"))));
  if(d.private){
   const domains=node("div",undefined,"assessment-domains");
   const redundancy=d.protocolEvidence?.filter(item=>item.metric.startsWith("mlag_"))??[];
