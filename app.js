@@ -1,3 +1,6 @@
+function osiBadge(label,layer){const names={1:"Physical",2:"Data Link",3:"Network",4:"Transport",7:"Application"};const el=node("span",label,"osi-badge");el.title=layer.map(n=>"Layer "+n+" — "+names[n]).join("; ");el.setAttribute("aria-label",el.title);return el}
+function osiHeading(tag,label,layers){const el=node(tag,label);if(layers.length)el.append(osiBadge(layers.map(n=>"L"+n).join(" / "),layers));return el}
+function osiLayers(label){const s=label.toLowerCase();if(/^(cpu|memory|storage|power supplies|cooling fans|temperature|hardware|active alarms|alarm records)/.test(s))return [];if(/\b(crc|fcs)\b/.test(s))return [2];if(/required active interfaces|interface availability/.test(s))return [1,2];if(/\b(sfp|optical|transceiver|physical link)\b/.test(s))return [1];if(/\b(lacp|m.lag|dfs|stp|spanning tree|vlan|lldp|static lag|vpc|erps)\b/.test(s))return [2];if(/\b(ospf|bgp|isis|is-is|vrrp|hsrp|ecmp|ip reachability|icmp)\b/.test(s))return [3];if(/\b(tcp|udp|transport)\b/.test(s))return [4];if(/\b(snmp|ssh|http|api)\b/.test(s))return [7];return []}
 "use strict";
 const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);if(cls)el.className=cls;return el};
@@ -541,13 +544,13 @@ function renderRedundancySummary(root,d,r){
  if(r.mlag==="absent")root.append(node("p","M-LAG explicitly not configured. DAD, peer-link and heartbeat checks are not applicable."));
  if(r.mlag==="unknown")root.append(node("p","M-LAG applicability unknown; no peer relationship is inferred.","muted"));
  for(const g of r.groups){
-  const card=node("article",undefined,"finding "+g.state);card.dataset.lacpGroup=g.name;card.append(node("h3","LACP · "+g.name+" · "+g.state));
+  const card=node("article",undefined,"finding "+g.state);card.dataset.lacpGroup=g.name;card.append(osiHeading("h3","LACP · "+g.name+" · "+g.state,[2]));
   const values=node("div",undefined,"finding-values");values.append(metric("Expected members",g.expectedCount),metric("Selected expected members",g.selectedCount),metric("Confirmed selected capacity / expected",rate(g.available)+" / "+rate(g.planned)));card.append(values);
   const bank=node("div",undefined,"lacp-members");for(const m of g.members){const tile=node("div",undefined,"member "+(m.state==="Selected"?"NORMAL":m.state==="Unknown"?"UNKNOWN":m.expected?"WARNING":"NORMAL"));tile.append(node("strong",m.port),node("span",m.state+" · "+rate(m.capacityMbps)),node("small",m.expected?"Expected active":"Not required active"));bank.append(tile)}card.append(bank,node("p","Expected capacity not confirmed selected: "+(g.planned?((g.planned-g.available)/g.planned*100).toFixed(1)+"%":"Unknown")+" · Unknown members: "+g.unknown+". Selected capacity is nominal, not measured throughput or service availability.","muted"));root.append(card);
  }
  renderVlanDependencies(root,d);
  if(r.stp==="present"){
-  const card=node("article",undefined,"finding");card.append(node("h3","Spanning Tree · observed port roles"));
+  const card=node("article",undefined,"finding");card.append(osiHeading("h3","Spanning Tree · observed port roles",[2]));
   if(!r.stpPorts.length)card.append(node("p","Configured; operational port evidence missing.","muted"));
   const bank=node("div",undefined,"lacp-members");for(const p of r.stpPorts){const tile=node("div",undefined,"member "+(p.state==="forwarding"?"NORMAL":p.state==="discarding"&&["alternate","backup"].includes(p.role)?"NORMAL":"UNKNOWN"));tile.append(node("strong",p.port),node("span",p.role+" · "+p.state));bank.append(tile)}card.append(bank,node("p","Alternate/discarding is a normal loop-prevention behavior; no remote endpoint or end-to-end reachability is inferred.","muted"));root.append(card);
  }
@@ -643,7 +646,7 @@ function renderDemoHealthChecks(d,c){
  for(const [value,title] of [["","All checks"],["NORMAL","Passed"],["WARNING","Warning"],["CRITICAL","Failed"],["UNKNOWN","Unknown"],["NA","Not applicable"]]){const o=node("option",title);o.value=value;filter.append(o)}label.append(filter);
  const list=node("div",undefined,"health-check-grid");
  function draw(){list.replaceChildren(...rows.filter(r=>!filter.value||r.state===filter.value).map(r=>{
-  const el=node("article",undefined,"finding "+r.state);el.append(node("h3",r.name+" · "+({NORMAL:"PASS",WARNING:"WARNING",CRITICAL:"FAIL",UNKNOWN:"UNKNOWN",NA:"NOT APPLICABLE"})[r.state]),node("p","Observed: "+r.observed),node("p","Expected: "+r.expected),node("p","Evidence: "+r.source,"muted"),node("p",r.reason,"muted"));return el;
+  const el=node("article",undefined,"finding "+r.state);el.append(osiHeading("h3",r.name+" · "+({NORMAL:"PASS",WARNING:"WARNING",CRITICAL:"FAIL",UNKNOWN:"UNKNOWN",NA:"NOT APPLICABLE"})[r.state],osiLayers(r.name)),node("p","Observed: "+r.observed),node("p","Expected: "+r.expected),node("p","Evidence: "+r.source,"muted"),node("p",r.reason,"muted"));return el;
  }))}filter.addEventListener("change",draw);draw();root.replaceChildren(summary,label,list);
 }
 function demoTroubleshooting(d,p,c){
@@ -662,7 +665,7 @@ function demoTroubleshooting(d,p,c){
 }
 function renderDemoTroubleshooting(d,p,c){
  const info=demoTroubleshooting(d,p,c),panel=node("div",undefined,"inspector-troubleshooting");
- panel.append(node("h3","Troubleshooting guidance"),node("p","Service impact: unknown · no end-to-end dependency evidence","muted"));
+ panel.append(osiHeading("h3","Troubleshooting guidance",[1,2]),node("p","Service impact: unknown · no end-to-end dependency evidence","muted"));
  for(const cause of info.causes)panel.append(node("p",cause));
  const list=node("ol");for(const action of info.actions)list.append(node("li",action));panel.append(list);
  if(info.alarms.length){const details=node("details");details.append(node("summary",info.alarms.length+" associated alarms"));for(const a of info.alarms)details.append(node("p",a.severity+" · "+a.message));panel.append(details)}
@@ -870,7 +873,7 @@ function render(d){
  for(const [x,name,role,model,side] of [[10,d.name,t.role,d.model,"Local device"],[660,peer?.name??"Peer unavailable",peer?.role??t.peerRole??"Unknown",peer?.model??"Model not collected",peer?"Reported peer":"Peer identity unverified"]]){add("rect",{x,y:76,width:230,height:100,rx:10,class:"device-box"});add("rect",{x:x+75,y:85,width:80,height:15,rx:3,class:"switch-face"});for(let i=0;i<8;i++)add("rect",{x:x+80+i*9,y:90,width:5,height:5,rx:1,class:"switch-port"});add("text",{x:x+115,y:118,"text-anchor":"middle"},short(name,25));add("text",{x:x+115,y:137,"text-anchor":"middle",class:"sub"},short(model,32));add("text",{x:x+115,y:158,"text-anchor":"middle",class:"role-label"},short(role)+" · "+side)}
  paths.append(svg);
  const legend=node("div",undefined,"topology-legend");for(const state of healths)legend.append(node("span",state,"severity "+state));paths.append(legend);
- const members=node("div",undefined,"lacp-sides");for(const side of ["Local","Peer"]){const group=node("div",undefined,"lacp-side");group.append(node("h3",side+" switch · LACP members"));const bank=node("div",undefined,"lacp-members");for(const m of (t.members||[]).filter(m=>m.side===side)){const tile=node("div",undefined,"member "+({Selected:"NORMAL",Unselected:"WARNING",Unknown:"UNKNOWN"}[m.state]));tile.append(node("strong",m.port),node("span",m.state));tile.tabIndex=0;tile.title="LACP (Link Aggregation Control Protocol). "+(m.state==="Selected"?"Selected for aggregation; forwarding requires additional evidence.":m.state==="Unselected"?"Not selected for aggregation; investigate expected membership.":"Member state not established.");tile.setAttribute("aria-label",m.port+" "+m.state+". "+tile.title);bank.append(tile)}group.append(bank.children.length?bank:node("p","Member evidence unavailable.","muted"));members.append(group)}paths.append(members);
+ const members=node("div",undefined,"lacp-sides");for(const side of ["Local","Peer"]){const group=node("div",undefined,"lacp-side");group.append(osiHeading("h3",side+" switch · LACP members",[2]));const bank=node("div",undefined,"lacp-members");for(const m of (t.members||[]).filter(m=>m.side===side)){const tile=node("div",undefined,"member "+({Selected:"NORMAL",Unselected:"WARNING",Unknown:"UNKNOWN"}[m.state]));tile.append(node("strong",m.port),node("span",m.state));tile.tabIndex=0;tile.title="LACP (Link Aggregation Control Protocol). "+(m.state==="Selected"?"Selected for aggregation; forwarding requires additional evidence.":m.state==="Unselected"?"Not selected for aggregation; investigate expected membership.":"Member state not established.");tile.setAttribute("aria-label",m.port+" "+m.state+". "+tile.title);bank.append(tile)}group.append(bank.children.length?bank:node("p","Member evidence unavailable.","muted"));members.append(group)}paths.append(members);
  const details=node("div",undefined,"relationship-details");for(const [label,id,key,path,y,help] of relationships){const card=node("div",undefined,"relationship-detail");const info=node("details");info.append(node("summary","ⓘ "+(label==="DAD"?"Dual-Active Detection (DAD)":"About "+label)),node("p",help));info.className="topology-help";card.append(node("small",id??"Interface or endpoint not collected","muted"),info);details.append(card)}paths.append(details);
  if(d.private){
   paths.append(node("p","Dotted paths are unverified relationships. Observed status does not prove physical connectivity or peer identity.","muted"));
