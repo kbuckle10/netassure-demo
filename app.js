@@ -588,7 +588,7 @@ function renderDemoServices(d){
 function demoHealthChecks(d,c){
  const rows=[],add=(name,state,observed,expected,source,reason)=>rows.push({name,state,observed,expected,source,reason});
  for(const [name,value] of [["CPU",d.cpu],["Memory",d.memory],["Storage",d.storage]])add(name,Number.isFinite(value)?value>=95?"CRITICAL":value>=80?"WARNING":"NORMAL":"UNKNOWN",Number.isFinite(value)?value+"%":"Unavailable","Below 80%; critical at 95%","Synthetic resource reading","Illustrative threshold; not vendor-certified.");
- for(const [label,pattern] of [["Power supplies",/^(PSU|Power)/i],["Cooling fans",/^Fan/i]]){
+ for(const [label,pattern] of [["Power supplies",/^(PSU|Power|PWR)/i],["Cooling fans",/^Fan/i]]){
   const items=d.hardware.filter(h=>pattern.test(h.name));
   const state=!items.length?"UNKNOWN":items.some(h=>h.state==="CRITICAL")?"CRITICAL":items.some(h=>h.state==="WARNING")?"WARNING":items.some(h=>h.state!=="NORMAL")?"UNKNOWN":"NORMAL";
   add(label,state,items.length?items.filter(h=>h.state==="NORMAL").length+"/"+items.length+" reported normal":"No evidence","All observed components normal","Synthetic hardware inventory","Installed component count and independent redundancy not verified.");
@@ -646,6 +646,52 @@ function renderDemoTroubleshooting(d,p,c){
 }
 
 
+
+function demoDeviceVerdict(d,c){
+ const rows=[],add=(domain,name,state,observed,section,port=null)=>rows.push({domain,name,state,observed,section,port});
+ const worst=items=>items.reduce((a,b)=>demoSeverityRank[b]>demoSeverityRank[a]?b:a,"NORMAL");
+ for(const p of d.ports){
+  const a=demoInterfaceAssessment(p),change=c?.ports.find(x=>x.name===p.name),util=Math.max(p.rxMbps,p.txMbps)/p.capacityMbps*100;
+  const increases=Object.entries(change?.counterChanges||{}).filter(([,v])=>v>0);
+  const state=worst([status(p.health),a.health,util>=90||change?.delta>0||increases.length?"WARNING":"NORMAL"]);
+  add("Interfaces",p.name,state,"Reported health "+status(p.health)+" · "+a.reason+" · Peak direction "+util.toFixed(1)+"%"+(increases.length?" · "+increases.map(([k,v])=>k+" +"+v).join(", "):""),"interfaces",p.name);
+ }
+ if(!d.ports.length)add("Interfaces","Interface inventory","UNKNOWN","No interfaces observed","interfaces");
+ const checks=demoHealthChecks(d,c);
+ for(const r of checks){
+  let domain,section;
+  if(["CPU","Memory","Storage"].includes(r.name)){domain="Resources";section="hardware"}
+  else if(["Power supplies","Cooling fans"].includes(r.name)){domain="Hardware";section="hardware"}
+  else if(r.name.startsWith("Temperature")){domain="Environment";section="hardware"}
+  else if(/^(M-LAG|Dual-active|LACP|STP)/.test(r.name)){domain="Redundancy";section="topology"}
+  else if(r.name==="CRC counter increases"){domain="Interfaces";section="history"}
+  else continue;
+  add(domain,r.name,r.state,r.observed+" · "+r.reason,section);
+ }
+ for(const h of d.hardware)add("Hardware",h.name,status(h.state),"Reported component state "+h.state,"hardware");
+ for(const a of d.alarms)add("Alarms",a.message,status(a.severity),"Affected interface "+a.interface,"alarms");
+ if(!d.alarms.length)add("Alarms","Alarm records","NORMAL","No records in synthetic fixture; not proof of complete collection","alarms");
+ const domains=["Interfaces","Resources","Hardware","Environment","Redundancy","Alarms"].map(name=>{
+  const all=rows.filter(r=>r.domain===name),applicable=all.filter(r=>r.state!=="NA");
+  return {name,state:applicable.length?worst(applicable.map(r=>r.state)):all.length?"NA":"UNKNOWN",rows:all};
+ });
+ const state=worst(domains.filter(r=>r.state!=="NA").map(r=>r.state));
+ return {state,domains,rows,unknown:rows.filter(r=>r.state==="UNKNOWN").length};
+}
+function showDeviceEvidence(assessment,domain=null){
+ const root=$("findings-list"),state=domain?domain.state:assessment.state;
+ root.querySelector(".overview-evidence")?.remove();
+ const panel=node("article",undefined,"finding overview-evidence "+state);
+ const rows=(domain?domain.rows:assessment.rows).filter(r=>r.state===state);
+ panel.append(node("h3",state+" · "+(domain?domain.name:"Device verdict")+" supporting evidence"),node("p",rows.length+" matching assessment records. Service impact remains a separate assessment.","muted"));
+ for(const r of rows){
+  const row=node("div",undefined,"overview-evidence-row"),button=node("button",r.domain+" · "+r.name+" ↗");button.type="button";button.addEventListener("click",()=>r.port?openPort(r.port):focusEvidence($(r.section)));
+  row.append(button,node("span",r.observed,"muted"));panel.append(row);
+ }
+ if(!rows.length)panel.append(node("p","No matching assessment evidence."));
+ const close=node("button","Dismiss overview evidence");close.type="button";close.addEventListener("click",()=>{panel.remove();$("overview-verdict-link")?.focus()});panel.append(close);root.prepend(panel);focusEvidence(panel);
+}
+
 function overviewPortEvidence(d,state){
  return d.ports.filter(p=>status(p.health)===state);
 }
@@ -687,12 +733,15 @@ function render(d){
  trafficChart(d);
  selectedPort=null;$("inspector").hidden=true;$("inspector").replaceChildren();
  const counts=Object.fromEntries(healths.map(s=>[s,d.ports.filter(p=>status(p.health)===s).length]));
- const verdict=d.private?status(d.verdict):counts.CRITICAL?"CRITICAL":counts.WARNING?"WARNING":counts.UNKNOWN||!d.ports.length?"UNKNOWN":"NORMAL";
+ const comparison=!d.private&&browserHistoryEnabled?syntheticComparison(d,previousSyntheticDevice(d,browserSnapshots,browserSelection)):null;
+ const assessment=d.private?null:demoDeviceVerdict(d,comparison);
+ const verdict=d.private?status(d.verdict):assessment.state;
  $("verdict").className="verdict-panel "+verdict;
- $("verdict").replaceChildren(node("div",verdict,"verdict-word"),node("div",d.model+" · "+d.name,"verdict-device"),node("p",d.private?"Saved capture · "+formatTime(d.collectedAt)+" · "+d.unresolved.length+" unresolved mandatory assessments.":counts.CRITICAL+" critical, "+counts.WARNING+" warning and "+counts.UNKNOWN+" unresolved port assessments. Port evidence only; not a complete device verdict.","muted"));
+ $("verdict").replaceChildren(node("div",verdict,"verdict-word"),node("div",d.model+" · "+d.name,"verdict-device"),node("p",d.private?"Saved capture · "+formatTime(d.collectedAt)+" · "+d.unresolved.length+" unresolved mandatory assessments.":assessment.domains.filter(x=>x.state==="CRITICAL").length+" critical domains · "+assessment.domains.filter(x=>x.state==="WARNING").length+" warning domains · "+assessment.unknown+" unknown evidence records. Synthetic device assessment; service impact separate.","muted"));
  if(!d.private){
   const original=$("verdict").querySelector(".verdict-word"),button=node("button",undefined,"verdict-word overview-verdict-link");
-  button.type="button";button.id="overview-verdict-link";button.append(node("span",verdict),node("small","View supporting evidence ↗"));button.setAttribute("aria-label",verdict+" — view overview port evidence");button.addEventListener("click",()=>showOverviewEvidence(d,verdict));original.replaceWith(button);
+  button.type="button";button.id="overview-verdict-link";button.append(node("span",verdict),node("small","View supporting evidence ↗"));button.setAttribute("aria-label",verdict+" — view device assessment evidence");button.addEventListener("click",()=>showDeviceEvidence(assessment));original.replaceWith(button);
+  const domains=node("div",undefined,"assessment-domains");for(const domain of assessment.domains)domains.append(overviewMetric(domain.name,domain.state==="NA"?"N/A":domain.state,domain.state,()=>showDeviceEvidence(assessment,domain)));$("verdict").append(domains,node("p","Routing protocols (BGP, OSPF, VRRP) are not assessed by this demo profile.","muted"));
  }
  const coverage=d.interfaceCoverage;
  const percent=(n,total)=>total?Math.round(100*n/total)+"% ("+n+"/"+total+")":"Unknown";
@@ -720,7 +769,7 @@ function render(d){
    metric("Evidence completeness",d.unresolved.length+" mandatory assessments unresolved"));
   $("verdict").append(domains);
  }
- const comparison=!d.private&&browserHistoryEnabled?syntheticComparison(d,previousSyntheticDevice(d,browserSnapshots,browserSelection)):null;
+
  $("findings-list").replaceChildren(...(d.private?operationalFindings(d):renderSyntheticFindings(d,comparison)));
  if(!d.private&&browserHistoryEnabled)renderSyntheticComparison($("findings-list"),d,comparison);
  $("health-checks").hidden=d.private;
