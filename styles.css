@@ -180,3 +180,33 @@ body.dark .evidence-highlight{--evidence-accent:#f4c542}
 .osi-badge{display:inline-flex;vertical-align:middle;margin-inline-start:.55rem;padding:.13rem .45rem;border:1px solid currentColor;border-radius:5px;font-size:.68rem;font-weight:600;line-height:1.35;white-space:nowrap;opacity:.82;letter-spacing:.02em}
 
 .asset-finance-kpis,.asset-finance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:14px 0}.asset-finance-grid label{display:grid;gap:6px;min-width:0;font-size:.85rem}.asset-finance-grid input,.asset-finance-grid select{width:100%;min-width:0;box-sizing:border-box;padding:9px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit}.asset-finance-grid input[readonly]{opacity:.8}.asset-finance-kpis>*{min-width:0}
+
+/* Compact desktop density; preserve readable type and responsive reflow. */
+body{font-size:13px;line-height:1.4}
+main{max-width:1920px;padding-inline:12px}
+header{padding-block:7px}header h2{font-size:17px}
+section{padding:10px;margin-bottom:8px}section h2{font-size:14px;margin-bottom:8px}
+p{margin-bottom:7px}h3{font-size:13px}
+.toolbar{gap:8px;padding:6px;margin:6px 0}
+button,select,input{font:inherit}
+button,select{padding:5px 8px}
+.metric,.kpis .metric{padding:8px;min-width:0}
+.metric strong,.kpis .metric strong{font-size:20px;line-height:1.2;font-weight:650}
+.metric span,.kpis .metric span{font-size:12px;line-height:1.35}
+.verdict-panel{padding:9px}.verdict-word{font-size:25px}
+.finding{padding:9px;margin-bottom:6px}.finding h3{font-size:13px}
+.finding p{margin:4px 0}.finding-values,.traffic-summary{gap:6px}
+.hardware-card{min-height:72px}.gauge svg{max-width:82px}
+.alarm-table td,.alarm-table th,.vlan-matrix-scroll td,.vlan-matrix-scroll th{padding:5px 7px}
+.asset-finance-kpis,.asset-finance-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0;align-items:stretch}
+.asset-finance-kpis .metric{margin:0;display:flex;flex-direction:column;justify-content:flex-start;min-height:72px;padding:10px;gap:5px}
+.asset-finance-kpis .metric span{display:block;min-height:32px;font-size:12px;line-height:16px}
+.asset-finance-kpis .metric strong{font-size:20px;line-height:24px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.asset-finance-grid label{font-size:12px;line-height:16px;gap:4px;align-content:start;min-width:0}
+.asset-finance-grid input,.asset-finance-grid select{height:32px;padding:5px 8px;border:1px solid var(--line);border-radius:5px;font-size:13px;line-height:20px;background:var(--panel);color:var(--text)}
+.asset-finance-grid input:focus,.asset-finance-grid select:focus{border-color:var(--accent)}
+.asset-finance-grid input[readonly]{background:var(--bg);color:var(--muted);opacity:1}
+#asset-finance h3{margin:12px 0 5px}
+@media(max-width:1150px){.asset-finance-kpis,.asset-finance-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.asset-finance-kpis,.asset-finance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-finance-kpis .metric strong{font-size:18px}}
+@media(max-width:380px){.asset-finance-kpis,.asset-finance-grid{grid-template-columns:minmax(0,1fr)}}
