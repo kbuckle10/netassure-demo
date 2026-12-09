@@ -258,6 +258,31 @@ function previousSyntheticDevice(d,rows,selected){
  if(!candidates.length||candidates[1]?.stamp===candidates[0].stamp)return null;
  return candidates[0];
 }
+
+function demoAlarmKey(a){
+ // Explicit occurrence identity takes precedence; scoped to the affected interface.
+ if(typeof a.alarmId==="string"&&a.alarmId.trim())return JSON.stringify([a.interface,"id",a.alarmId]);
+ // Narrow compatibility rule for the two existing fictional maintenance alarm texts.
+ const legacy=/^Synthetic maintenance (?:link flapping; protective error-down|interface remains in protective error-down)$/i;
+ if(legacy.test(a.message))return JSON.stringify([a.interface,"legacy","maintenance-error-down"]);
+ return JSON.stringify([a.interface,"message",a.message]);
+}
+function compareDemoAlarms(before,after){
+ const old=new Map(),current=new Map();
+ for(const [list,map] of [[before,old],[after,current]])for(const a of list){
+  const k=demoAlarmKey(a);if(!map.has(k))map.set(k,[]);map.get(k).push(a);
+ }
+ const result={newAlarms:[],persistent:[],absent:[],ambiguous:[]};
+ for(const k of new Set([...old.keys(),...current.keys()])){
+  const a=old.get(k)||[],b=current.get(k)||[];
+  if(a.length>1||b.length>1){result.ambiguous.push(...b,...(!b.length?a:[]));continue}
+  if(a.length&&b.length)result.persistent.push(b[0]);
+  else if(b.length)result.newAlarms.push(b[0]);
+  else result.absent.push(a[0]);
+ }
+ return result;
+}
+
 function syntheticComparison(d,prior){
  if(!prior)return null;
  const before=prior.device,oldPorts=new Map(before.ports.map(p=>[p.name,p]));
@@ -267,12 +292,10 @@ function syntheticComparison(d,prior){
   const delta=p.crc>=old.crc?p.crc-old.crc:null;
   return {name:p.name,oldState:old.state,state:p.state,crcBefore:old.crc,crc:p.crc,delta,oldRx:old.rxMbps,rx:p.rxMbps};
  }).filter(Boolean);
- const key=a=>JSON.stringify([a.interface,a.message]);
- const oldKeys=new Set(before.alarms.map(key)),newKeys=new Set(d.alarms.map(key));
+ const lifecycle=compareDemoAlarms(before.alarms,d.alarms);
  const delta=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?a-b:null;
  return {prior,ports,cpu:delta(d.cpu,before.cpu),memory:delta(d.memory,before.memory),
-  newAlarms:d.alarms.filter(a=>!oldKeys.has(key(a))),persistent:d.alarms.filter(a=>oldKeys.has(key(a))),
-  absent:before.alarms.filter(a=>!newKeys.has(key(a)))};
+  ...lifecycle};
 }
 function syntheticFindings(d,comparison){
  const out=[],add=(severity,title,resource,observed,expected,action,source,alarms=[],port=null)=>{
@@ -329,13 +352,14 @@ function renderSyntheticComparison(root,d,c){
  const values=node("div",undefined,"finding-values");
  values.append(metric("CPU change",fmt(c.cpu)),metric("Memory change",fmt(c.memory)),metric("Alarm records",old.alarms.length+" → "+d.alarms.length),metric("New / persistent / not observed",c.newAlarms.length+" / "+c.persistent.length+" / "+c.absent.length));
  section.append(values);
+ if(c.ambiguous.length)section.append(node("p",c.ambiguous.length+" alarm records have ambiguous identities; excluded from lifecycle counts.","muted"));
  const changes=c.ports.filter(p=>p.delta===null||p.delta>0||p.oldState!==p.state);
  const details=node("details");details.append(node("summary",changes.length+" interface counter or state changes"));
  for(const p of changes)details.append(node("p",p.name+" · "+p.oldState+" → "+p.state+" · CRC "+p.crcBefore+" → "+p.crc+" · "+(p.delta===null?"Reset/wrap possible; increase unknown":"Increase "+p.delta)));
  if(!changes.length)details.append(node("p","No CRC increases or state changes among comparable interfaces."));
  section.append(details);
  const alarmDetails=node("details");alarmDetails.append(node("summary","Alarm lifecycle comparison"));
- for(const [label,items] of [["New",c.newAlarms],["Persistent",c.persistent],["Not observed",c.absent]])for(const a of items)alarmDetails.append(node("p",label+" · "+a.interface+" · "+a.message));
+ for(const [label,items] of [["New",c.newAlarms],["Persistent",c.persistent],["Not observed",c.absent],["Ambiguous identity",c.ambiguous]])for(const a of items)alarmDetails.append(node("p",label+" · "+a.interface+" · "+a.message));
  section.append(alarmDetails,node("p","Not observed does not prove clearance. CRC differences are counter changes, not rates; lower counters are treated as unknown.","muted"));root.append(section);
 }
 
@@ -618,7 +642,7 @@ function validate(data){
    ports.add(p.name);
   }
   for(const h of d.hardware)if(!obj(h)||!str(h.name)||!healths.includes(h.state))fail();
-  for(const a of d.alarms)if(!obj(a)||!str(a.message)||!ports.has(a.interface)||!healths.includes(a.severity))fail();
+  for(const a of d.alarms)if(!obj(a)||!str(a.message)||!ports.has(a.interface)||!healths.includes(a.severity)||(a.alarmId!==undefined&&!str(a.alarmId)))fail();
   if(d.topology!==null&&(!obj(d.topology)||!str(d.topology.role)||!["peerLink","dad"].every(k=>d.topology[k]===null||str(d.topology[k]))))fail();
   if(d.topology?.links!==undefined&&(!obj(d.topology.links)||!["dad","peerLink","heartbeat"].every(k=>healths.includes(d.topology.links[k]))))fail();
   if(d.topology?.members!==undefined&&(!list(d.topology.members,128)||d.topology.members.some(m=>!obj(m)||!["Local","Peer"].includes(m.side)||!str(m.port)||!["Selected","Unselected","Unknown"].includes(m.state))))fail();
