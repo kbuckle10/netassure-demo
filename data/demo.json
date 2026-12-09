@@ -837,12 +837,18 @@
         {
           "name": "PSU 1",
           "state": "NORMAL",
-          "watts": 110
+          "watts": 110,
+          "voltageV": 54,
+          "currentA": 2.04,
+          "ratedWatts": 600
         },
         {
           "name": "PSU 2",
           "state": "NORMAL",
-          "watts": 110
+          "watts": 110,
+          "voltageV": 54,
+          "currentA": 2.04,
+          "ratedWatts": 600
         },
         {
           "name": "Fan 1",

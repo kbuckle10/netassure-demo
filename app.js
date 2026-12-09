@@ -41,6 +41,29 @@ function demoPortSeries(captures,name,capacity){
   previous=p;return result;
  });
 }
+
+function demoPsu(h){return /^(PSU|Power|PWR)/i.test(h.name)}
+function psuReading(h){
+ const get=k=>Number.isFinite(h[k])&&h[k]>=0?h[k]:null;
+ const voltage=get("voltageV"),current=get("currentA"),watts=get("watts"),rated=get("ratedWatts");
+ return {voltage,current,watts,rated,load:watts!==null&&rated>0?100*watts/rated:null};
+}
+function demoPsuSummary(hardware){
+ const psus=hardware.filter(demoPsu),readings=psus.map(psuReading),known=readings.filter(x=>x.watts!==null);
+ return {count:psus.length,known:known.length,total:known.length?known.reduce((a,b)=>a+b.watts,0):null};
+}
+function renderPsuCard(h){
+ const r=psuReading(h),card=node("article",undefined,"hardware-card psu-card "+status(h.state)),head=node("div",undefined,"psu-heading");
+ head.append(node("strong",h.name),node("span",status(h.state),"severity "+status(h.state)));card.append(head);
+ const fields=node("div",undefined,"psu-metrics"),fmt=(v,u)=>v===null?"Unknown":Number(v.toFixed(2)).toLocaleString()+" "+u;
+ for(const [label,v,u] of [["Actual power",r.watts,"W"],["Rated power",r.rated,"W"],["Reported voltage",r.voltage,"V"],["Reported current",r.current,"A"]])fields.append(metric(label,fmt(v,u)));
+ card.append(fields);
+ const load=node("div",undefined,"psu-load"),caption=node("div",undefined,"psu-heading");
+ caption.append(node("small","Rated power utilization","muted"),node("strong",fmt(r.load,"%")));load.append(caption);
+ if(r.load!==null){const bar=node("progress");bar.max=100;bar.value=Math.min(100,r.load);bar.setAttribute("aria-label","Rated power utilization "+fmt(r.load,"%"));load.append(bar)}
+ card.append(load);return card;
+}
+
 function demoKpiSeries(d,captures,name){
  const fmt=x=>Number.isFinite(x)?x:null;
  const series=new Map(),add=(label,unit,timestamp,value)=>{
@@ -55,8 +78,11 @@ function demoKpiSeries(d,captures,name){
   }
  }else{
   const sensors=[...new Set(captures.flatMap(x=>(x.device?.sensors||[]).map(t=>t.name)))];
+  const psuNames=[...new Set(captures.flatMap(x=>(x.device?.hardware||[]).filter(demoPsu).map(h=>h.name)))];
   for(const {timestamp,device} of captures){
    for(const [label,key] of [["CPU","cpu"],["Memory","memory"],["Storage","storage"]])add(label,"%",timestamp,device?.[key]);
+   for(const name of psuNames){const matches=device?.hardware?.filter(h=>demoPsu(h)&&h.name===name)||[],r=matches.length===1?psuReading(matches[0]):{};for(const [label,key,unit] of [["Voltage","voltage"," V"],["Current","current"," A"],["Actual power","watts"," W"],["Rated power","rated"," W"],["Rated load","load","%"]])add(name+" · "+label,unit,timestamp,r[key]);}
+   const power=demoPsuSummary(device?.hardware||[]);add("Total reported PSU power"," W",timestamp,power.count&&power.known===power.count?power.total:null);
    add("Alarm records","",timestamp,device?.alarms.length);
    for(const severity of ["CRITICAL","WARNING","NORMAL","UNKNOWN"])add(severity+" alarm records","",timestamp,device?device.alarms.filter(a=>a.severity===severity).length:null);
    for(const name of sensors){const matches=device?.sensors?.filter(t=>t.name===name)||[];add("Temperature · "+name," °C",timestamp,matches.length===1?matches[0].celsius:null)}
@@ -80,7 +106,7 @@ function renderDemoKpis(root,d,captures,range,port){
   stats.append(metric("Latest observation",fmt(points.at(-1).value)),metric("Observed samples",measured.length+"/"+points.length),metric("Maximum observed",fmt(Math.max(...measured.map(p=>p.value)))));chart.append(stats);
   const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 720 200");svg.setAttribute("role","img");svg.setAttribute("aria-label",select.value+" capture history");
   const add=(tag,attrs,text)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==undefined)e.textContent=text;svg.append(e);return e};
-  const max=unit==="%"?100:Math.max(1,...measured.map(p=>p.value)),min=0,first=Date.parse(points[0].stamp),span=Date.parse(points.at(-1).stamp)-first;
+  const max=unit==="%"?Math.max(100,...measured.map(p=>p.value)):Math.max(1,...measured.map(p=>p.value)),min=0,first=Date.parse(points[0].stamp),span=Date.parse(points.at(-1).stamp)-first;
   const x=p=>span?85+(Date.parse(p.stamp)-first)*605/span:387,y=p=>155-125*(p.value-min)/(max-min);
   for(let i=0;i<=4;i++){const yy=155-i*31.25;add("line",{x1:85,x2:690,y1:yy,y2:yy,class:"chart-grid"});add("text",{x:80,y:yy+4,"text-anchor":"end",class:"chart-label"},fmt(max*i/4))}
   let run=[];for(const pt of [...points,{}]){if(Number.isFinite(pt.value)){run.push(pt);continue}if(run.length>1)add("polyline",{points:run.map(p=>x(p)+","+y(p)).join(" "),class:"rx-line"});run=[]}
@@ -668,9 +694,10 @@ function render(d){
  function gauge(label,v){const el=node("div",undefined,"gauge"),svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" "+pct(v));for(const cls of ["gauge-track","gauge-value"]){const c=document.createElementNS(ns,"circle");for(const [k,val] of Object.entries({cx:50,cy:50,r:40,class:cls,fill:"none","stroke-width":9}))c.setAttribute(k,val);if(cls==="gauge-value"){c.setAttribute("pathLength","100");c.setAttribute("stroke-dasharray",Number.isFinite(v)?v+" 100":"0 100");c.setAttribute("transform","rotate(-90 50 50)")}svg.append(c)}const t=document.createElementNS(ns,"text");t.setAttribute("x",50);t.setAttribute("y",55);t.setAttribute("text-anchor","middle");t.textContent=Number.isFinite(v)?pct(v):"?";svg.append(t);el.append(svg,node("strong",label),node("small",Number.isFinite(v)?"Observed utilization":"Unavailable","muted"));return el}
  const gauges=node("div",undefined,"gauges");gauges.append(gauge("CPU",d.cpu),gauge("Memory",d.memory),gauge("Storage",d.storage??null));
  const fans=node("div",undefined,"hardware-grid"), power=node("div",undefined,"hardware-grid");
- for(const h of d.hardware){const card=node("div",undefined,"hardware-card "+status(h.state));const fan=/^Fan /i.test(h.name);if(fan&&h.running===true)card.className+=" running";if(fan){const svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 40 40");svg.setAttribute("class","fan-icon");svg.setAttribute("aria-hidden","true");for(const a of [0,90,180,270]){const p=document.createElementNS(ns,"path");p.setAttribute("d","M20 17 C7 13 12 1 19 5 Q26 9 20 17");p.setAttribute("transform","rotate("+a+" 20 20)");svg.append(p)}card.append(svg)}card.append(node("strong",h.name),node("span",status(h.state)),node("small",fan?(h.speedPercent==null?"Speed unavailable":h.speedPercent+"% speed"):(h.watts==null?"Power reading unavailable":h.watts+" W"),"muted"));(fan?fans:power).append(card)}
+ for(const h of d.hardware){const card=node("div",undefined,"hardware-card "+status(h.state));const fan=/^Fan /i.test(h.name);if(!d.private&&demoPsu(h)){power.append(renderPsuCard(h));continue}if(fan&&h.running===true)card.className+=" running";if(fan){const svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 40 40");svg.setAttribute("class","fan-icon");svg.setAttribute("aria-hidden","true");for(const a of [0,90,180,270]){const p=document.createElementNS(ns,"path");p.setAttribute("d","M20 17 C7 13 12 1 19 5 Q26 9 20 17");p.setAttribute("transform","rotate("+a+" 20 20)");svg.append(p)}card.append(svg)}card.append(node("strong",h.name),node("span",status(h.state)),node("small",fan?(h.speedPercent==null?"Speed unavailable":h.speedPercent+"% speed"):(h.watts==null?"Power reading unavailable":h.watts+" W"),"muted"));(fan?fans:power).append(card)}
  const thermal=node("div",undefined,"thermal");thermal.append(node("h3","Temperature sensors"));for(const t of d.sensors||[]){const state=d.private?status(t.health):t.celsius>=t.critical?"CRITICAL":t.celsius>=t.warning?"WARNING":"NORMAL",row=node("div",undefined,"thermal-row "+state),bar=node("meter");bar.min=0;bar.max=Math.max(t.critical,t.celsius);bar.value=t.celsius;bar.low=t.warning;bar.high=t.critical;bar.optimum=0;bar.title=(d.private?"Configured":"Illustrative")+" thresholds: warning "+t.warning+" °C; critical "+t.critical+" °C";row.append(node("strong",t.name+" · "+t.celsius+" °C"));if(Number.isFinite(t.critical)&&Number.isFinite(t.warning)&&t.celsius>=0&&t.critical>0)row.append(bar);row.append(node("small",state+" · warning "+reading(t.warning," °C")+" · critical "+reading(t.critical," °C")));thermal.append(row)}if(!d.sensors?.length)thermal.append(node("p","Temperature evidence unavailable.","muted"));
  const cooling=node("div",undefined,"cooling");
+ if(!d.private){power.classList.add("psu-grid");const p=demoPsuSummary(d.hardware);if(p.count){const total=node("div",undefined,"psu-total");total.append(metric(p.known===p.count?"Total reported PSU power":"Partial reported PSU power",p.total===null?"Unknown":Number(p.total.toFixed(2))+" W"),node("small",p.known+"/"+p.count+" PSU power readings · reported electrical values may not be incoming mains measurements.","muted"));power.prepend(total)}}
  cooling.append(node("h3","Cooling fans"),fans.children.length?fans:node("p","Cooling evidence unavailable.","muted"),
                 node("h3","Power supplies"),power.children.length?power:node("p","Power supply inventory unavailable.","muted"));
  $("resources").replaceChildren(gauges,thermal,cooling);
@@ -963,6 +990,7 @@ function validate(data){
   }
   if(d.storage!==undefined&&!percent(d.storage))fail();
   if(d.sensors!==undefined&&(!list(d.sensors,128)||d.sensors.some(t=>!obj(t)||!str(t.name)||!num(t.celsius)||!num(t.warning)||!num(t.critical)||t.warning>=t.critical||t.celsius>200||t.critical>200)))fail();
+  for(const h of d.hardware)for(const key of ["voltageV","currentA","ratedWatts"])if(h[key]!==undefined&&!num(h[key]))fail();
   for(const h of d.hardware)if((h.running!==undefined&&typeof h.running!=="boolean")||(h.speedPercent!==undefined&&!percent(h.speedPercent))||(h.watts!==undefined&&!num(h.watts)))fail();
   if(d.neighbors!==undefined&&(!list(d.neighbors,512)||d.neighbors.some(n=>!obj(n)||!str(n.name)||!str(n.protocol)||!str(n.role)||!str(n.remote))))fail();
   if(d.snmp!==undefined&&(!obj(d.snmp)||!str(d.snmp.version)||!str(d.snmp.security)||!Number.isSafeInteger(d.snmp.targets)||d.snmp.targets<0))fail();

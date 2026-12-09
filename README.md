@@ -43,3 +43,7 @@ Optional `device.services` contains fictional service names, minimum available p
 ### Historical interface and device KPIs
 
 Import timestamped synthetic snapshots with the same device id, name and model, then select KPI history. Interface series use matching port name and capacity. Device series include CPU, memory, storage, per-sensor temperature and alarm counts. Optional nonnegative integer port fields `inputErrors`, `outputErrors`, `inputDiscards`, `outputDiscards` and optional `counterEpoch` support counter comparisons. Lower counters, changed epochs, missing observations and duplicate timestamps produce unknown deltas or gaps. Collection timestamps, not import timestamps, determine ordering; future captures are excluded from the selected view. Counter increases are counts, not rates, and an unobserved reset cannot be ruled out. The bundled aggregate history is distinct from imported snapshot history. No live collection is performed.
+
+### PSU electrical readings
+
+Optional hardware fields `voltageV`, `currentA`, `ratedWatts` and existing `watts` are reported values. Rated utilization uses actual watts divided by positive rated watts; absent readings remain unknown. Summed power is partial when any reported PSU lacks watts. Historical PSU series use comparable imported snapshots. Voltage is not necessarily mains voltage; no unsupported voltage thresholds or redundancy conclusions are applied. Bundled readings are fictional.
