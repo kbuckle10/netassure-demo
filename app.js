@@ -239,8 +239,7 @@ function openPort(name){
  const port=[...$("ports").querySelectorAll("button")].find(button=>button.dataset.interface===name);
  if(!port)return;
  if(port.getAttribute("aria-expanded")!=="true")port.click();
- $("inspector").scrollIntoView({block:"nearest"});
- $("inspector").focus({preventScroll:true});
+ focusEvidence($("inspector"),"start");
 }
 function operationalFindings(d){
  const findings=[...(d.findings||[])].sort((a,b)=>Number(b.severity==="CRITICAL")-Number(a.severity==="CRITICAL"));
@@ -650,10 +649,18 @@ function renderDemoTroubleshooting(d,p,c){
 function overviewPortEvidence(d,state){
  return d.ports.filter(p=>status(p.health)===state);
 }
-function focusEvidence(el){
+function clearEvidenceHighlight(){
+ document.querySelectorAll(".evidence-highlight").forEach(el=>el.classList.remove("evidence-highlight"));
+ document.querySelectorAll(".evidence-location-label").forEach(el=>el.remove());
+}
+function focusEvidence(el,block="start"){
  if(!el)return;
+ clearEvidenceHighlight();
+ el.classList.add("evidence-highlight");
+ const label=node("div","Selected evidence","evidence-location-label");
+ el.prepend(label);
  if(!el.hasAttribute("tabindex"))el.tabIndex=-1;
- el.scrollIntoView({block:"start"});el.focus({preventScroll:true});
+ el.scrollIntoView({block});el.focus({preventScroll:true});
 }
 function showOverviewEvidence(d,state){
  const ports=overviewPortEvidence(d,state),root=$("findings-list");
@@ -674,6 +681,7 @@ function overviewMetric(label,value,cls,action){
 }
 
 function render(d){
+ clearEvidenceHighlight();
  inspectedDevice=d;
  d={...d,private:activeMode==="private"&&privateAuthorized};
  trafficChart(d);
@@ -896,7 +904,8 @@ function inspectorStateMetric(label,value){
 }
 function inspect(p,button){
  const el=$("inspector");
- const collapse=()=>{el.hidden=true;selectedPort?.setAttribute("aria-expanded","false");selectedPort?.focus();selectedPort=null};
+ if(el.classList.contains("evidence-highlight"))clearEvidenceHighlight();
+ const collapse=()=>{if(el.classList.contains("evidence-highlight"))clearEvidenceHighlight();el.hidden=true;selectedPort?.setAttribute("aria-expanded","false");selectedPort?.focus();selectedPort=null};
  if(selectedPort===button&&!el.hidden){collapse();return}
  selectedPort?.setAttribute("aria-expanded","false");selectedPort=button;button.setAttribute("aria-expanded","true");
  const close=node("button","×");close.type="button";close.className="inspector-close";close.setAttribute("aria-label","Close interface inspector");close.title="Close inspector (Escape)";close.addEventListener("click",collapse);
