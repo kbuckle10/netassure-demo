@@ -80,7 +80,7 @@ function renderDemoKpis(root,d,captures,range,port){
   stats.append(metric("Latest observation",fmt(points.at(-1).value)),metric("Observed samples",measured.length+"/"+points.length),metric("Maximum observed",fmt(Math.max(...measured.map(p=>p.value)))));chart.append(stats);
   const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 720 200");svg.setAttribute("role","img");svg.setAttribute("aria-label",select.value+" capture history");
   const add=(tag,attrs,text)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==undefined)e.textContent=text;svg.append(e);return e};
-  const max=Math.max(1,...measured.map(p=>p.value)),min=0,first=Date.parse(points[0].stamp),span=Date.parse(points.at(-1).stamp)-first;
+  const max=unit==="%"?100:Math.max(1,...measured.map(p=>p.value)),min=0,first=Date.parse(points[0].stamp),span=Date.parse(points.at(-1).stamp)-first;
   const x=p=>span?85+(Date.parse(p.stamp)-first)*605/span:387,y=p=>155-125*(p.value-min)/(max-min);
   for(let i=0;i<=4;i++){const yy=155-i*31.25;add("line",{x1:85,x2:690,y1:yy,y2:yy,class:"chart-grid"});add("text",{x:80,y:yy+4,"text-anchor":"end",class:"chart-label"},fmt(max*i/4))}
   let run=[];for(const pt of [...points,{}]){if(Number.isFinite(pt.value)){run.push(pt);continue}if(run.length>1)add("polyline",{points:run.map(p=>x(p)+","+y(p)).join(" "),class:"rx-line"});run=[]}
@@ -115,7 +115,7 @@ function trafficChart(d){
  add("text",{x:80,y:20,class:"chart-label"},unit===1000?"Gbps":"Mbps");
  const readout=node("p","Select or hover a sample for exact rates.","traffic-readout");readout.setAttribute("aria-live","polite");
  for(const [key,cls] of [["rxMbps","rx-line"],["txMbps","tx-line"]]){let run=[];for(const sample of [...history,{}]){if(Number.isFinite(sample[key])){run.push(sample);continue}if(run.length>1)add("polyline",{points:run.map(p=>x(p)+","+y(p[key])).join(" "),class:cls});run=[]}for(const p of history.filter(item=>Number.isFinite(item[key]))){const label=p.timestamp+" · Rx "+fmt(p.rxMbps)+" · Tx "+fmt(p.txMbps),dot=add("circle",{cx:x(p),cy:y(p[key]),r:4,class:cls+" traffic-dot",tabindex:0,"aria-label":label});const tip=document.createElementNS(ns,"title");tip.textContent=label;dot.append(tip);for(const event of ["mouseenter","focus","click"])dot.addEventListener(event,()=>{readout.textContent=label})}}
- add("text",{x:80,y:220,class:"chart-label"},history[0].timestamp.slice(11,16));add("text",{x:700,y:220,"text-anchor":"end",class:"chart-label"},history.at(-1).timestamp.slice(11,16));body.append(svg,readout);
+ add("text",{x:80,y:220,class:"chart-label"},history[0].timestamp.slice(0,16).replace("T"," "));add("text",{x:700,y:220,"text-anchor":"end",class:"chart-label"},history.at(-1).timestamp.slice(0,16).replace("T"," "));body.append(svg,readout);
  const details=node("details");details.append(node("summary","View exact historical samples"));const table=node("table"),head=node("tr");for(const name of ["Timestamp (UTC)","Inbound Mbps","Outbound Mbps"])head.append(node("th",name));table.append(head);for(const p of history){const row=node("tr");for(const v of [p.timestamp,fmt(p.rxMbps),fmt(p.txMbps)])row.append(node("td",v));table.append(row)}details.append(table);body.append(details);
  }
  if(d.private){
@@ -423,7 +423,7 @@ function syntheticFindings(d,comparison){
   const severity=[p.health,a.health==="CRITICAL"?"CRITICAL":"NORMAL",...alarms.map(a=>a.severity),change?.delta>0||addedCounters.length||utilization>=90?"WARNING":"NORMAL"].sort((a,b)=>(demoSeverityRank[b]||0)-(demoSeverityRank[a]||0))[0];
   const title=alarms.length?"Interface alarm group":change?.delta>0?"Increasing CRC counter":addedCounters.length?"Increasing error/discard counters":utilization>=90?"High bandwidth utilization":"Interface health concern";
   const action=addedCounters.length?"Review error and discard direction, congestion and queue evidence; compare the next capture.":change?.delta>0?"Inspect both link endpoints, optics and cabling; compare subsequent CRC counters.":p.state==="down"?"Confirm intended state and remote connectivity before recovery.":utilization>=90?"Review traffic demand, capacity and sustained utilization.":"Inspect interface evidence and associated alarms.";
-  add(severity,title,p.name,[...reasons,...alarms.map(a=>a.message)].join(" · ")||"Alarm observed","Role: "+a.role+" · service impact unverified",action,"Synthetic interface and alarm evidence"+(change?.delta>0?" · ordered capture comparison":""),alarms,p.name);
+  add(severity,title,p.name,[...reasons,...alarms.map(a=>a.message)].join(" · ")||"Alarm observed","Role: "+a.role+" · service impact unverified",action,"Synthetic interface and alarm evidence"+(change?.delta>0||addedCounters.length?" · ordered capture comparison":""),alarms,p.name);
  }
  for(const t of d.sensors||[]){
   if(t.celsius>=t.warning)add(t.celsius>=t.critical?"CRITICAL":"WARNING","Temperature threshold exceeded",t.name,t.celsius+" °C","Warning "+t.warning+" °C; critical "+t.critical+" °C","Review cooling, airflow and sensor history.","Synthetic sensor thresholds");
