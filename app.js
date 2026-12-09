@@ -1482,11 +1482,16 @@ async function start(){
 start();
 
 function initNavigation(){
- const links=Array.from(document.querySelectorAll('nav a[href^="#"]'));
- const entries=links.map(link=>({link,section:document.getElementById(link.hash.slice(1))})).filter(x=>x.section);
- function activate(entry){for(const {link} of entries){if(link===entry.link)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current")}}
- for(const entry of entries){entry.link.title=entry.link.textContent.trim();entry.link.addEventListener("click",()=>{activate(entry);preference("navigation",entry.link.hash)})}
- function sync(){const offset=(document.querySelector("aside")?.getBoundingClientRect().bottom||0);const top=window.innerWidth>820?offset+24:24;let current=entries[0];for(const entry of entries){if(entry.section.getBoundingClientRect().top<=top)current=entry}if(current)activate(current)}
- let pending=false;window.addEventListener("scroll",()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;sync()})}},{passive:true});window.addEventListener("resize",sync);window.addEventListener("hashchange",sync);sync();
+ const nav=document.querySelector(".grouped-nav"),buttons=[...nav.querySelectorAll(".nav-category")],panels=[...nav.querySelectorAll(".nav-subgroup")];
+ const entries=[...nav.querySelectorAll('a[href^="#"]')].map(link=>({link,section:document.getElementById(link.hash.slice(1)),group:panels.indexOf(link.closest(".nav-subgroup"))})).filter(x=>x.section);
+ entries.sort((a,b)=>a.section.compareDocumentPosition(b.section)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
+ let selected=0;
+ function select(i){selected=i;buttons.forEach((b,j)=>b.setAttribute("aria-expanded",String(i===j)));panels.forEach((p,j)=>p.hidden=i!==j)}
+ function activate(entry,follow=false){for(const {link} of entries){if(link===entry.link)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current")}buttons.forEach((b,i)=>b.classList.toggle("nav-current",i===entry.group));if(follow)select(entry.group)}
+ buttons.forEach((b,i)=>b.addEventListener("click",()=>select(i)));
+ for(const e of entries)e.link.addEventListener("click",()=>{activate(e,true);preference("navigation",e.link.hash)});
+ function sync(){const top=window.innerWidth>820?(document.querySelector("aside")?.getBoundingClientRect().bottom||0)+24:24;const visible=entries.filter(e=>!e.section.hidden&&e.section.getClientRects().length);let current=visible[0];for(const e of visible)if(e.section.getBoundingClientRect().top<=top)current=e;if(current)activate(current)}
+ function hash(){const e=entries.find(x=>x.link.hash===location.hash);if(e)activate(e,true);else sync()}
+ let pending=false;window.addEventListener("scroll",()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;sync()})}},{passive:true});window.addEventListener("resize",sync);window.addEventListener("hashchange",hash);hash();
 }
 initNavigation();
