@@ -253,6 +253,7 @@ function syntheticStamp(d){
 function previousSyntheticDevice(d,rows,selected){
  const stamp=syntheticStamp(d);
  if(!stamp||!selected)return null;
+ if(rows.some(r=>r.id!==selected&&r.data.devices.some(x=>x.id===d.id&&x.model===d.model&&x.name===d.name&&syntheticStamp(x)===stamp)))return null;
  const candidates=rows.filter(r=>r.id!==selected).flatMap(r=>r.data.devices.filter(x=>x.id===d.id&&x.model===d.model&&x.name===d.name).map(device=>({device,row:r,stamp:syntheticStamp(device)}))).filter(x=>x.stamp&&x.stamp<stamp).sort((a,b)=>b.stamp.localeCompare(a.stamp));
  if(!candidates.length||candidates[1]?.stamp===candidates[0].stamp)return null;
  return candidates[0];
@@ -291,7 +292,7 @@ function syntheticFindings(d,comparison){
   const utilization=Math.max(p.rxMbps,p.txMbps)/p.capacityMbps*100;
   if(utilization>=90)reasons.push(utilization.toFixed(1)+"% directional utilization");
   if(!alarms.length&&!["CRITICAL","WARNING"].includes(p.health)&&!(change?.delta>0)&&utilization<90)continue;
-  const severity=[p.health,...alarms.map(a=>a.severity),change?.delta>0||utilization>=90?"WARNING":"UNKNOWN"].sort((a,b)=>(demoSeverityRank[b]||0)-(demoSeverityRank[a]||0))[0];
+  const severity=[p.health,...alarms.map(a=>a.severity),change?.delta>0||utilization>=90?"WARNING":"NORMAL"].sort((a,b)=>(demoSeverityRank[b]||0)-(demoSeverityRank[a]||0))[0];
   const title=alarms.length?"Interface alarm group":change?.delta>0?"Increasing CRC counter":utilization>=90?"High bandwidth utilization":"Interface health concern";
   const action=change?.delta>0?"Inspect both link endpoints, optics and cabling; compare subsequent CRC counters.":p.state==="down"?"Confirm intended state and remote connectivity before recovery.":utilization>=90?"Review traffic demand, capacity and sustained utilization.":"Inspect interface evidence and associated alarms.";
   add(severity,title,p.name,[...reasons,...alarms.map(a=>a.message)].join(" · ")||"Alarm observed","Expected role and service impact unverified",action,"Synthetic interface and alarm evidence"+(change?.delta>0?" · ordered capture comparison":""),alarms,p.name);
