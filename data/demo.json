@@ -1,0 +1,1411 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "devices": [
+    {
+      "id": "ce6863",
+      "model": "Huawei CE6863",
+      "name": "DEMO-CE6863",
+      "cpu": 21,
+      "memory": 45,
+      "ports": [
+        {
+          "name": "25GE1/0/1",
+          "capacityMbps": 25000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/2",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 6,
+          "txMbps": 4,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/3",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "WARNING",
+          "rxMbps": 9,
+          "txMbps": 6,
+          "crc": 12
+        },
+        {
+          "name": "25GE1/0/4",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 12,
+          "txMbps": 8,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/5",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 15,
+          "txMbps": 10,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/6",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 18,
+          "txMbps": 12,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/7",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 21,
+          "txMbps": 14,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/8",
+          "capacityMbps": 25000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/9",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 27,
+          "txMbps": 18,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/10",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 30,
+          "txMbps": 20,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/11",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 33,
+          "txMbps": 22,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/12",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 36,
+          "txMbps": 24,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/13",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 39,
+          "txMbps": 26,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/14",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 42,
+          "txMbps": 28,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/15",
+          "capacityMbps": 25000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/16",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 48,
+          "txMbps": 32,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/17",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 51,
+          "txMbps": 34,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/18",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 54,
+          "txMbps": 36,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/19",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 57,
+          "txMbps": 38,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/20",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 60,
+          "txMbps": 40,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/21",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 63,
+          "txMbps": 42,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/22",
+          "capacityMbps": 25000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/23",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 69,
+          "txMbps": 46,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/24",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 72,
+          "txMbps": 48,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/25",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 75,
+          "txMbps": 50,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/26",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 78,
+          "txMbps": 52,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/27",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 81,
+          "txMbps": 54,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/28",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 84,
+          "txMbps": 56,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/29",
+          "capacityMbps": 25000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/30",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 90,
+          "txMbps": 60,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/31",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 93,
+          "txMbps": 62,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/32",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 96,
+          "txMbps": 64,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/33",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 99,
+          "txMbps": 66,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/34",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 102,
+          "txMbps": 68,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/35",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 105,
+          "txMbps": 70,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/36",
+          "capacityMbps": 25000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/37",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 111,
+          "txMbps": 74,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/38",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 114,
+          "txMbps": 76,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/39",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 117,
+          "txMbps": 78,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/40",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 120,
+          "txMbps": 80,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/41",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 123,
+          "txMbps": 82,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/42",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 126,
+          "txMbps": 84,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/43",
+          "capacityMbps": 25000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/44",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 132,
+          "txMbps": 88,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/45",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 135,
+          "txMbps": 90,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/46",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 138,
+          "txMbps": 92,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/47",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 141,
+          "txMbps": 94,
+          "crc": 0
+        },
+        {
+          "name": "25GE1/0/48",
+          "capacityMbps": 25000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 144,
+          "txMbps": 96,
+          "crc": 0
+        },
+        {
+          "name": "100GE1/0/1",
+          "capacityMbps": 100000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 1370,
+          "txMbps": 910,
+          "crc": 0
+        },
+        {
+          "name": "100GE1/0/2",
+          "capacityMbps": 100000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 1540,
+          "txMbps": 1020,
+          "crc": 0
+        },
+        {
+          "name": "100GE1/0/3",
+          "capacityMbps": 100000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 1710,
+          "txMbps": 1130,
+          "crc": 0
+        },
+        {
+          "name": "100GE1/0/4",
+          "capacityMbps": 100000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 1880,
+          "txMbps": 1240,
+          "crc": 0
+        },
+        {
+          "name": "100GE1/0/5",
+          "capacityMbps": 100000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 2050,
+          "txMbps": 1350,
+          "crc": 0
+        },
+        {
+          "name": "100GE1/0/6",
+          "capacityMbps": 100000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 2220,
+          "txMbps": 1460,
+          "crc": 0
+        }
+      ],
+      "alarms": [
+        {
+          "severity": "WARNING",
+          "message": "Synthetic CRC threshold exceeded",
+          "interface": "25GE1/0/3"
+        }
+      ],
+      "hardware": [
+        {
+          "name": "PSU 1",
+          "state": "NORMAL",
+          "watts": 110
+        },
+        {
+          "name": "PSU 2",
+          "state": "NORMAL",
+          "watts": 110
+        },
+        {
+          "name": "Fan 1",
+          "state": "NORMAL",
+          "running": true,
+          "speedPercent": 78
+        },
+        {
+          "name": "Fan 2",
+          "state": "NORMAL",
+          "running": true,
+          "speedPercent": 78
+        },
+        {
+          "name": "Fan 3",
+          "state": "NORMAL",
+          "running": true,
+          "speedPercent": 78
+        },
+        {
+          "name": "Fan 4",
+          "state": "NORMAL",
+          "running": true,
+          "speedPercent": 78
+        }
+      ],
+      "topology": {
+        "role": "Master",
+        "peerLink": "Eth-Trunk0",
+        "dad": "25GE1/0/28",
+        "links": {
+          "dad": "NORMAL",
+          "peerLink": "WARNING",
+          "heartbeat": "NORMAL"
+        },
+        "members": [
+          {
+            "side": "Local",
+            "port": "25GE1/0/16",
+            "state": "Selected"
+          },
+          {
+            "side": "Local",
+            "port": "25GE1/0/17",
+            "state": "Unselected"
+          },
+          {
+            "side": "Peer",
+            "port": "25GE1/0/16",
+            "state": "Selected"
+          },
+          {
+            "side": "Peer",
+            "port": "25GE1/0/17",
+            "state": "Unknown"
+          }
+        ]
+      },
+      "history": [
+        {
+          "timestamp": "2026-01-01T00:00:00.000Z",
+          "rxMbps": 6476,
+          "txMbps": 5831
+        },
+        {
+          "timestamp": "2026-01-01T01:00:00.000Z",
+          "rxMbps": 5696,
+          "txMbps": 4845
+        },
+        {
+          "timestamp": "2026-01-01T02:00:00.000Z",
+          "rxMbps": 7564,
+          "txMbps": 5836
+        },
+        {
+          "timestamp": "2026-01-01T03:00:00.000Z",
+          "rxMbps": 6876,
+          "txMbps": 4895
+        },
+        {
+          "timestamp": "2026-01-01T04:00:00.000Z",
+          "rxMbps": 9334,
+          "txMbps": 6444
+        },
+        {
+          "timestamp": "2026-01-01T05:00:00.000Z",
+          "rxMbps": 10608,
+          "txMbps": 7174
+        },
+        {
+          "timestamp": "2026-01-01T06:00:00.000Z",
+          "rxMbps": 9298,
+          "txMbps": 5914
+        },
+        {
+          "timestamp": "2026-01-01T07:00:00.000Z",
+          "rxMbps": 11069,
+          "txMbps": 8010
+        },
+        {
+          "timestamp": "2026-01-01T08:00:00.000Z",
+          "rxMbps": 9473,
+          "txMbps": 7333
+        },
+        {
+          "timestamp": "2026-01-01T09:00:00.000Z",
+          "rxMbps": 12452,
+          "txMbps": 6858
+        },
+        {
+          "timestamp": "2026-01-01T10:00:00.000Z",
+          "rxMbps": 11364,
+          "txMbps": 8435
+        },
+        {
+          "timestamp": "2026-01-01T11:00:00.000Z",
+          "rxMbps": 12573,
+          "txMbps": 8211
+        }
+      ],
+      "storage": 12,
+      "sensors": [
+        {
+          "name": "Inlet",
+          "celsius": 31,
+          "warning": 55,
+          "critical": 65
+        },
+        {
+          "name": "Switch ASIC",
+          "celsius": 72,
+          "warning": 70,
+          "critical": 90
+        }
+      ],
+      "neighbors": [
+        {
+          "name": "DEMO-CORE-02",
+          "protocol": "DFS",
+          "local": "100GE1/0/1",
+          "remote": "Unavailable",
+          "role": "Backup"
+        }
+      ],
+      "snmp": {
+        "version": "v3",
+        "security": "authPriv",
+        "targets": 2
+      }
+    },
+    {
+      "id": "vrp",
+      "model": "Huawei VRP",
+      "name": "DEMO-VRP",
+      "cpu": 34,
+      "memory": 52,
+      "ports": [
+        {
+          "name": "GigabitEthernet0/0/1",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet0/0/2",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 6,
+          "txMbps": 4,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet0/0/3",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "WARNING",
+          "rxMbps": 9,
+          "txMbps": 6,
+          "crc": 12
+        },
+        {
+          "name": "GigabitEthernet0/0/4",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 12,
+          "txMbps": 8,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet0/0/5",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 15,
+          "txMbps": 10,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet0/0/6",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 18,
+          "txMbps": 12,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet0/0/7",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 21,
+          "txMbps": 14,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet0/0/8",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        }
+      ],
+      "alarms": [
+        {
+          "severity": "WARNING",
+          "message": "Synthetic CRC threshold exceeded",
+          "interface": "GigabitEthernet0/0/3"
+        }
+      ],
+      "hardware": [],
+      "topology": null,
+      "history": [
+        {
+          "timestamp": "2026-01-01T00:00:00.000Z",
+          "rxMbps": 38,
+          "txMbps": 34
+        },
+        {
+          "timestamp": "2026-01-01T01:00:00.000Z",
+          "rxMbps": 33,
+          "txMbps": 29
+        },
+        {
+          "timestamp": "2026-01-01T02:00:00.000Z",
+          "rxMbps": 44,
+          "txMbps": 34
+        },
+        {
+          "timestamp": "2026-01-01T03:00:00.000Z",
+          "rxMbps": 40,
+          "txMbps": 29
+        },
+        {
+          "timestamp": "2026-01-01T04:00:00.000Z",
+          "rxMbps": 55,
+          "txMbps": 38
+        },
+        {
+          "timestamp": "2026-01-01T05:00:00.000Z",
+          "rxMbps": 62,
+          "txMbps": 42
+        },
+        {
+          "timestamp": "2026-01-01T06:00:00.000Z",
+          "rxMbps": 54,
+          "txMbps": 35
+        },
+        {
+          "timestamp": "2026-01-01T07:00:00.000Z",
+          "rxMbps": 65,
+          "txMbps": 47
+        },
+        {
+          "timestamp": "2026-01-01T08:00:00.000Z",
+          "rxMbps": 55,
+          "txMbps": 43
+        },
+        {
+          "timestamp": "2026-01-01T09:00:00.000Z",
+          "rxMbps": 73,
+          "txMbps": 40
+        },
+        {
+          "timestamp": "2026-01-01T10:00:00.000Z",
+          "rxMbps": 67,
+          "txMbps": 50
+        },
+        {
+          "timestamp": "2026-01-01T11:00:00.000Z",
+          "rxMbps": 74,
+          "txMbps": 48
+        }
+      ]
+    },
+    {
+      "id": "ios",
+      "model": "Cisco IOS",
+      "name": "DEMO-IOS",
+      "cpu": 72,
+      "memory": 61,
+      "ports": [
+        {
+          "name": "GigabitEthernet1/0/1",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/2",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 6,
+          "txMbps": 4,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/3",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "WARNING",
+          "rxMbps": 9,
+          "txMbps": 6,
+          "crc": 12
+        },
+        {
+          "name": "GigabitEthernet1/0/4",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 12,
+          "txMbps": 8,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/5",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 15,
+          "txMbps": 10,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/6",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 18,
+          "txMbps": 12,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/7",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 21,
+          "txMbps": 14,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/8",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/9",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 27,
+          "txMbps": 18,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/10",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 30,
+          "txMbps": 20,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/11",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 33,
+          "txMbps": 22,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/12",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 36,
+          "txMbps": 24,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/13",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 39,
+          "txMbps": 26,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/14",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 42,
+          "txMbps": 28,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/15",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/16",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 48,
+          "txMbps": 32,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/17",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 51,
+          "txMbps": 34,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/18",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 54,
+          "txMbps": 36,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/19",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 57,
+          "txMbps": 38,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/20",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 60,
+          "txMbps": 40,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/21",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 63,
+          "txMbps": 42,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/22",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/23",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 69,
+          "txMbps": 46,
+          "crc": 0
+        },
+        {
+          "name": "GigabitEthernet1/0/24",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 72,
+          "txMbps": 48,
+          "crc": 0
+        }
+      ],
+      "alarms": [
+        {
+          "severity": "WARNING",
+          "message": "Synthetic CRC threshold exceeded",
+          "interface": "GigabitEthernet1/0/3"
+        }
+      ],
+      "hardware": [],
+      "topology": null,
+      "history": [
+        {
+          "timestamp": "2026-01-01T00:00:00.000Z",
+          "rxMbps": 357,
+          "txMbps": 324
+        },
+        {
+          "timestamp": "2026-01-01T01:00:00.000Z",
+          "rxMbps": 314,
+          "txMbps": 269
+        },
+        {
+          "timestamp": "2026-01-01T02:00:00.000Z",
+          "rxMbps": 417,
+          "txMbps": 324
+        },
+        {
+          "timestamp": "2026-01-01T03:00:00.000Z",
+          "rxMbps": 379,
+          "txMbps": 272
+        },
+        {
+          "timestamp": "2026-01-01T04:00:00.000Z",
+          "rxMbps": 514,
+          "txMbps": 358
+        },
+        {
+          "timestamp": "2026-01-01T05:00:00.000Z",
+          "rxMbps": 584,
+          "txMbps": 398
+        },
+        {
+          "timestamp": "2026-01-01T06:00:00.000Z",
+          "rxMbps": 512,
+          "txMbps": 328
+        },
+        {
+          "timestamp": "2026-01-01T07:00:00.000Z",
+          "rxMbps": 610,
+          "txMbps": 445
+        },
+        {
+          "timestamp": "2026-01-01T08:00:00.000Z",
+          "rxMbps": 522,
+          "txMbps": 407
+        },
+        {
+          "timestamp": "2026-01-01T09:00:00.000Z",
+          "rxMbps": 686,
+          "txMbps": 381
+        },
+        {
+          "timestamp": "2026-01-01T10:00:00.000Z",
+          "rxMbps": 626,
+          "txMbps": 468
+        },
+        {
+          "timestamp": "2026-01-01T11:00:00.000Z",
+          "rxMbps": 692,
+          "txMbps": 456
+        }
+      ]
+    },
+    {
+      "id": "exos",
+      "model": "Extreme EXOS",
+      "name": "DEMO-EXOS",
+      "cpu": null,
+      "memory": null,
+      "ports": [
+        {
+          "name": "1",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "2",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 6,
+          "txMbps": 4,
+          "crc": 0
+        },
+        {
+          "name": "3",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "WARNING",
+          "rxMbps": 9,
+          "txMbps": 6,
+          "crc": 12
+        },
+        {
+          "name": "4",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 12,
+          "txMbps": 8,
+          "crc": 0
+        },
+        {
+          "name": "5",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 15,
+          "txMbps": 10,
+          "crc": 0
+        },
+        {
+          "name": "6",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 18,
+          "txMbps": 12,
+          "crc": 0
+        },
+        {
+          "name": "7",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 21,
+          "txMbps": 14,
+          "crc": 0
+        },
+        {
+          "name": "8",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "9",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 27,
+          "txMbps": 18,
+          "crc": 0
+        },
+        {
+          "name": "10",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 30,
+          "txMbps": 20,
+          "crc": 0
+        },
+        {
+          "name": "11",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 33,
+          "txMbps": 22,
+          "crc": 0
+        },
+        {
+          "name": "12",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 36,
+          "txMbps": 24,
+          "crc": 0
+        },
+        {
+          "name": "13",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 39,
+          "txMbps": 26,
+          "crc": 0
+        },
+        {
+          "name": "14",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 42,
+          "txMbps": 28,
+          "crc": 0
+        },
+        {
+          "name": "15",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "16",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 48,
+          "txMbps": 32,
+          "crc": 0
+        },
+        {
+          "name": "17",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 51,
+          "txMbps": 34,
+          "crc": 0
+        },
+        {
+          "name": "18",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 54,
+          "txMbps": 36,
+          "crc": 0
+        },
+        {
+          "name": "19",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 57,
+          "txMbps": 38,
+          "crc": 0
+        },
+        {
+          "name": "20",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 60,
+          "txMbps": 40,
+          "crc": 0
+        },
+        {
+          "name": "21",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 63,
+          "txMbps": 42,
+          "crc": 0
+        },
+        {
+          "name": "22",
+          "capacityMbps": 1000,
+          "state": "down",
+          "health": "UNKNOWN",
+          "rxMbps": 0,
+          "txMbps": 0,
+          "crc": 0
+        },
+        {
+          "name": "23",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 69,
+          "txMbps": 46,
+          "crc": 0
+        },
+        {
+          "name": "24",
+          "capacityMbps": 1000,
+          "state": "up",
+          "health": "NORMAL",
+          "rxMbps": 72,
+          "txMbps": 48,
+          "crc": 0
+        }
+      ],
+      "alarms": [
+        {
+          "severity": "WARNING",
+          "message": "Synthetic CRC threshold exceeded",
+          "interface": "3"
+        }
+      ],
+      "hardware": [],
+      "topology": null,
+      "history": [
+        {
+          "timestamp": "2026-01-01T00:00:00.000Z",
+          "rxMbps": 357,
+          "txMbps": 324
+        },
+        {
+          "timestamp": "2026-01-01T01:00:00.000Z",
+          "rxMbps": 314,
+          "txMbps": 269
+        },
+        {
+          "timestamp": "2026-01-01T02:00:00.000Z",
+          "rxMbps": 417,
+          "txMbps": 324
+        },
+        {
+          "timestamp": "2026-01-01T03:00:00.000Z",
+          "rxMbps": 379,
+          "txMbps": 272
+        },
+        {
+          "timestamp": "2026-01-01T04:00:00.000Z",
+          "rxMbps": 514,
+          "txMbps": 358
+        },
+        {
+          "timestamp": "2026-01-01T05:00:00.000Z",
+          "rxMbps": 584,
+          "txMbps": 398
+        },
+        {
+          "timestamp": "2026-01-01T06:00:00.000Z",
+          "rxMbps": 512,
+          "txMbps": 328
+        },
+        {
+          "timestamp": "2026-01-01T07:00:00.000Z",
+          "rxMbps": 610,
+          "txMbps": 445
+        },
+        {
+          "timestamp": "2026-01-01T08:00:00.000Z",
+          "rxMbps": 522,
+          "txMbps": 407
+        },
+        {
+          "timestamp": "2026-01-01T09:00:00.000Z",
+          "rxMbps": 686,
+          "txMbps": 381
+        },
+        {
+          "timestamp": "2026-01-01T10:00:00.000Z",
+          "rxMbps": 626,
+          "txMbps": 468
+        },
+        {
+          "timestamp": "2026-01-01T11:00:00.000Z",
+          "rxMbps": 692,
+          "txMbps": 456
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,874 @@
+"use strict";
+const $=id=>document.getElementById(id);
+const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);if(cls)el.className=cls;return el};
+const healths=["NORMAL","WARNING","CRITICAL","UNKNOWN"];
+const status=v=>healths.includes(v)||v==="NOT_APPLICABLE"?v:"UNKNOWN";
+const metric=(label,value,cls)=>{const el=node("div",undefined,"metric");el.append(node("span",label,"muted"),node("strong",value,cls));return el};
+const pct=v=>Number.isFinite(v)?v+"%":"Unknown";
+const reading=(v,unit="")=>Number.isFinite(v)?String(v)+unit:"Unknown";
+const rateLabel=(label,basis)=>label+(basis==="estimated"?" (estimated)":basis==="CLI"?" (CLI)":"");
+const rate=v=>Number.isFinite(v)?v>=1000?reading(v/1000," Gbps"):v>=1?reading(v," Mbps"):
+ v>=.001?reading(v*1000," Kbps"):reading(v*1e6," bps"):"Unknown";
+const calculatedUtil=(bps,capacity)=>Number.isFinite(bps)&&capacity>0?
+ new Intl.NumberFormat(undefined,{maximumSignificantDigits:5}).format(bps/(capacity*10000))+"%":"Unknown";
+const evidence=v=>v===null||v===undefined?"Unknown":Array.isArray(v)?v.map(evidence).join(", "):
+ typeof v==="object"?Object.entries(v).map(([key,value])=>key+": "+evidence(value)).join("; "):String(v);
+let dataset,selectedPort;
+function trafficChart(d){
+ const el=$("chart");el.replaceChildren();
+ const controls=node("div",undefined,"traffic-controls"),port=node("select"),range=node("select"),body=node("div");
+ for(const [v,label] of [["",d.private?"Choose an interface":"Aggregate"],...d.ports.map(p=>[p.name,p.name])]){const o=node("option",label);o.value=v;port.append(o)}
+ for(const [v,label] of [["0","All available"],["1","1h"],["6","6h"],["24","24h"],["168","7d"],["720","30d"]]){const o=node("option",label);o.value=v;range.append(o)}
+ for(const [label,control] of [["Interface",port],["Range ending at latest sample",range]]){const l=node("label",label+" ");l.append(control);controls.append(l)}el.append(controls,body);
+ const fmt=v=>Number.isFinite(v)?(v>=1000?(v/1000).toFixed(2)+" Gbps":v.toFixed(2)+" Mbps"):"Unavailable";
+ function draw(){
+ body.replaceChildren();const p=d.ports.find(p=>p.name===port.value),all=p?(d.private?d.portHistory?.[p.name]:null):d.history;
+ const summary=node("div",undefined,"traffic-summary");
+ if(p){for(const [label,v] of [["Current inbound",p.rxMbps],["Current outbound",p.txMbps]])summary.append(metric(rateLabel(label,label==="Current inbound"?p.rxBasis:p.txBasis),fmt(v)),metric(label+" utilization",Number.isFinite(label==="Current inbound"?p.rxUtil:p.txUtil)?pct(label==="Current inbound"?p.rxUtil:p.txUtil):p.capacityMbps>0&&Number.isFinite(v)?(100*v/p.capacityMbps).toFixed(2)+"%":"Unknown"));body.append(summary)}
+ if(!Array.isArray(all)||!all.length){body.append(node("p","Historical samples unavailable for this selection. Current readings are not historical samples.","muted"));return}
+ const last=Date.parse(all.at(-1).timestamp),history=all.filter(p=>!Number(range.value)||Date.parse(p.timestamp)>=last-Number(range.value)*3600000);
+ const stats=node("div",undefined,"traffic-summary");for(const [key,label] of [["rxMbps","Inbound"],["txMbps","Outbound"]]){const values=history.map(p=>p[key]).filter(Number.isFinite);stats.append(metric(label+" latest sample",fmt(history.at(-1)[key])),metric(label+" sample average",fmt(values.length?values.reduce((a,b)=>a+b,0)/values.length:null)),metric(label+" peak",fmt(values.length?Math.max(...values):null)))}body.append(stats);
+ const legend=node("div",undefined,"traffic-legend");legend.append(node("span","━━ Inbound (Rx)","rx-key"),node("span","┄┄ Outbound (Tx)","tx-key"));body.append(legend,node("p",(d.private?"Comparable capture rates":"Synthetic samples")+" · UTC · "+history.length+" samples · "+history[0].timestamp+" to "+history.at(-1).timestamp,"muted"));
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 720 240");svg.setAttribute("role","img");svg.setAttribute("aria-label","Historical inbound and outbound bandwidth; exact samples below");
+ const add=(tag,attrs,label)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;svg.append(n);return n};
+ const max=Math.max(1,...history.flatMap(p=>[p.rxMbps,p.txMbps]).filter(Number.isFinite)),unit=max>=1000?1000:1,first=Date.parse(history[0].timestamp),span=last-first;
+ const x=p=>span?80+(Date.parse(p.timestamp)-first)*620/span:390,y=v=>195-v*160/max;
+ for(let i=0;i<=4;i++){const yy=195-i*40;add("line",{x1:80,x2:700,y1:yy,y2:yy,class:"chart-grid"});add("text",{x:72,y:yy+4,"text-anchor":"end",class:"chart-label"},(max*i/4/unit).toFixed(1))}
+ add("text",{x:80,y:20,class:"chart-label"},unit===1000?"Gbps":"Mbps");
+ const readout=node("p","Select or hover a sample for exact rates.","traffic-readout");readout.setAttribute("aria-live","polite");
+ for(const [key,cls] of [["rxMbps","rx-line"],["txMbps","tx-line"]]){let run=[];for(const sample of [...history,{}]){if(Number.isFinite(sample[key])){run.push(sample);continue}if(run.length>1)add("polyline",{points:run.map(p=>x(p)+","+y(p[key])).join(" "),class:cls});run=[]}for(const p of history.filter(item=>Number.isFinite(item[key]))){const label=p.timestamp+" · Rx "+fmt(p.rxMbps)+" · Tx "+fmt(p.txMbps),dot=add("circle",{cx:x(p),cy:y(p[key]),r:4,class:cls+" traffic-dot",tabindex:0,"aria-label":label});const tip=document.createElementNS(ns,"title");tip.textContent=label;dot.append(tip);for(const event of ["mouseenter","focus","click"])dot.addEventListener(event,()=>{readout.textContent=label})}}
+ add("text",{x:80,y:220,class:"chart-label"},history[0].timestamp.slice(11,16));add("text",{x:700,y:220,"text-anchor":"end",class:"chart-label"},history.at(-1).timestamp.slice(11,16));body.append(svg,readout);
+ const details=node("details");details.append(node("summary","View exact historical samples"));const table=node("table"),head=node("tr");for(const name of ["Timestamp (UTC)","Inbound Mbps","Outbound Mbps"])head.append(node("th",name));table.append(head);for(const p of history){const row=node("tr");for(const v of [p.timestamp,fmt(p.rxMbps),fmt(p.txMbps)])row.append(node("td",v));table.append(row)}details.append(table);body.append(details);
+ }
+ if(d.private){
+    const available=d.ports.find(p=>d.portHistory?.[p.name]?.length);
+    if(available)port.value=available.name;
+    appendOperationalHistory(el,d);
+    evidenceTrends(el,d);
+ }
+ port.addEventListener("change",draw);range.addEventListener("change",draw);draw();
+}
+function appendOperationalHistory(root,d){
+ const sections=[
+  ["Historical utilization",["Timestamp","Interface","RX","TX"],d.utilizationHistory,
+   row=>[row.timestamp,row.interface,pct(row.rx),pct(row.tx)]],
+  ["Historical error comparisons",["Timestamp","Interface","Direction","Counter","Source","Increase"],d.errorHistory,
+   row=>[row.timestamp,row.interface,row.direction,row.metric,row.source,row.reset?"Unknown (reset)":reading(row.increase)]],
+ ];
+ for(const [title,head,rows,project] of sections){
+  const details=node("details");details.append(node("summary",title));
+  if(!rows?.length)details.append(node("p","Comparable historical evidence unavailable.","muted"));
+  else{
+   const scroll=node("div",undefined,"private-history-scroll"),table=node("table"),header=node("tr");
+   head.forEach(label=>header.append(node("th",label)));table.append(header);
+   for(const data of rows){const row=node("tr");project(data).forEach(value=>row.append(node("td",value)));table.append(row)}
+   scroll.append(table);details.append(scroll);
+  }
+  root.append(details);
+ }
+}
+function evidenceTrends(root,d){
+ const signals=new Map();
+ function collect(label,stamp,value,unit){
+  if(!signals.has(label))signals.set(label,{unit,points:[]});
+  signals.get(label).points.push({stamp,value});
+ }
+ for(const row of d.utilizationHistory||[]){
+  collect(row.interface+" · RX utilization",row.timestamp,row.rx,"%");
+  collect(row.interface+" · TX utilization",row.timestamp,row.tx,"%");
+ }
+ for(const row of d.resourceHistory||[])collect(metricLabel(row.series),row.timestamp,row.value,row.series.startsWith("Temperature")?" °C":"%");
+ for(const row of d.errorHistory||[])collect(row.interface+" · "+metricLabel(row.metric)+" · "+row.direction+" · "+row.source,
+  row.timestamp,row.reset?null:row.increase,"");
+ const trends=node("details"), chart=node("div"), label=node("label","Historical series "), select=node("select");
+ trends.append(node("summary","Performance trends and interface rankings"));
+ root.append(trends);
+ const ranked=d.ports.filter(p=>Number.isFinite(p.rxUtil)||Number.isFinite(p.txUtil))
+  .sort((a,b)=>Math.max(b.rxUtil??-1,b.txUtil??-1)-Math.max(a.rxUtil??-1,a.txUtil??-1)).slice(0,5);
+ trends.append(node("h3","Highest observed utilization"));
+ if(ranked.length){
+  const list=node("ol");
+  ranked.forEach(p=>list.append(node("li",p.name+" · RX "+pct(p.rxUtil)+" · TX "+pct(p.txUtil))));
+  trends.append(list);
+ }else trends.append(node("p","No utilization observations.","muted"));
+ const latest=(d.errorHistory||[]).at(-1)?.timestamp;
+ const counterRows=(d.errorHistory||[]).filter(row=>row.timestamp===latest&&Number.isFinite(row.increase)&&!row.reset);
+ trends.append(node("h3","Largest recorded CRC and discard increases"));
+ if(counterRows.some(row=>["crc_errors","discards"].includes(row.metric))){
+  const list=node("ul");
+  for(const key of ["crc_errors","discards"]){
+   for(const row of counterRows.filter(row=>row.metric===key).sort((a,b)=>b.increase-a.increase).slice(0,5))
+    list.append(node("li",row.interface+" · "+metricLabel(key)+" · "+row.direction+" · +"+row.increase+" · "+row.source));
+  }
+  trends.append(node("p","Latest comparable interval ending "+formatTime(latest,"dual")+". Values count events within that interval.","muted"),list);
+ }else trends.append(node("p","No comparable CRC or discard increases for the latest interval.","muted"));
+ const valid=[...signals].filter(([,series])=>new Set(series.points.filter(p=>Number.isFinite(p.value)).map(p=>p.stamp)).size>=2);
+ if(!valid.length){trends.append(node("p","Trend graphs require at least two comparable measurements for a series.","muted"));return}
+ for(const [name] of valid){const o=node("option",name);o.value=name;select.append(o)}
+ label.append(select);trends.append(label,chart);
+ function draw(){
+  const {unit,points}=signals.get(select.value), measured=points.filter(p=>Number.isFinite(p.value));
+  const ns="http://www.w3.org/2000/svg", svg=document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox","0 0 720 165");svg.setAttribute("role","img");svg.setAttribute("aria-label",select.value);
+  const values=measured.map(p=>p.value), low=Math.min(...values), high=Math.max(...values), start=Date.parse(points[0].stamp);
+  const span=Date.parse(points.at(-1).stamp)-start, coords=p=>[
+   65+630*(Date.parse(p.stamp)-start)/span,125-100*(p.value-low)/(high-low||1)];
+  const add=(tag,attributes,value)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v);if(value!==undefined)el.textContent=value;svg.append(el);return el};
+  for(const [v,y] of [[high,25],[low,125]])add("text",{x:58,y:y+4,"text-anchor":"end",class:"chart-label"},v+unit);
+  const readout=node("p","Focus or select a point for its recorded value.","traffic-readout");readout.setAttribute("aria-live","polite");
+  let run=[];
+  for(const p of [...points,{}]){
+   if(Number.isFinite(p.value)){run.push(coords(p).join(","));continue}
+   if(run.length>1)add("polyline",{points:run.join(" "),class:"rx-line"});run=[];
+  }
+  for(const p of measured){
+   const [cx,cy]=coords(p), text=formatTime(p.stamp,"dual")+" · "+p.value+unit;
+   const dot=add("circle",{cx,cy,r:4,tabindex:0,class:"rx-line traffic-dot","aria-label":text});
+   const tip=document.createElementNS(ns,"title");tip.textContent=text;dot.append(tip);
+   for(const event of ["mouseenter","focus","click"])dot.addEventListener(event,()=>{readout.textContent=text});
+  }
+  chart.replaceChildren(svg,readout);
+ }
+ select.addEventListener("change",draw);draw();
+}
+function openPort(name){
+ const port=[...$("ports").querySelectorAll("button")].find(button=>button.dataset.interface===name);
+ if(!port)return;
+ if(port.getAttribute("aria-expanded")!=="true")port.click();
+ $("inspector").scrollIntoView({block:"nearest"});
+ $("inspector").focus({preventScroll:true});
+}
+function operationalFindings(d){
+ const findings=[...(d.findings||[])].sort((a,b)=>Number(b.severity==="CRITICAL")-Number(a.severity==="CRITICAL"));
+ return findings.length?findings.map(a=>{
+  const el=node("article",undefined,"finding "+status(a.severity));
+  const policy=a.threshold, expected=typeof policy==="string"||Array.isArray(policy)?policy:policy?.expected??policy?.target;
+  const values=node("div",undefined,"finding-values");
+  values.append(metric("Observed",evidence(a.observed)),metric("Expected",evidence(expected)),metric("Policy",evidence(policy)));
+  const heading=metricLabel(a.metric)+(a.subject?" · "+a.subject:"");
+  el.append(node("h3",a.severity+" · "+heading),values,node("p",a.reason));
+  const alarm=a.metric.startsWith("active_alarm_");
+  const port=d.ports.some(p=>p.name===a.subject);
+  const next=alarm?"Review the underlying device alarms and confirm affected services before assigning impact.":
+    port?"Inspect the interface state, expected role and comparable counters before escalating.":a.action;
+  if(next)el.append(node("p","Next check: "+next));
+  const source=(a.source||[]).join(", ")||"Unknown";
+  el.append(node("p","Evidence: "+source+" · completeness: "+evidence(a.completeness),"muted"));
+  if(port){
+   const button=node("button","Inspect interface");button.type="button";
+   button.addEventListener("click",()=>openPort(a.subject));el.append(button);
+  }else if(alarm){
+   const link=node("a","Review device alarms");link.href="#alarms";el.append(link);
+  }
+  return el;
+ }):[node("p","No confirmed warning or critical assessment in this capture.")];
+}
+const metricLabels={
+ cpu:"CPU utilization",memory:"Memory utilization",flash:"Storage utilization",hardware:"Hardware status",
+ hardware_component:"Hardware component",fan_redundancy:"Cooling redundancy",power_redundancy:"Power supply redundancy",
+ temperature:"Temperature",interface_state:"Interface state",interface_rx_utilization:"Inbound utilization",
+ interface_tx_utilization:"Outbound utilization",crc_increase:"Input CRC increase",error_increase:"Interface error increase",
+ lacp_members:"Active LACP members",mlag_dad:"Dual-active detection",mlag_peer_link:"Peer-link",mlag_heartbeat:"Heartbeat",
+ snmp_versions:"SNMP versions",snmp_trap_targets:"Configured trap targets",snmp_error_increase:"SNMP error increase",
+ active_alarm_severity:"Active alarm severity",active_alarm_classification:"Alarm classification"
+};
+const metricLabel=key=>metricLabels[key]||String(key).replace(/_/g," ").replace(/^./,ch=>ch.toUpperCase());
+const timestampFormat=new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"medium",timeZone:"UTC"});
+const localTimeFormat=new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"medium"});
+function formatTime(value,basis){
+ if(!value)return "Unknown";
+ if(basis==="device clock")return value.replace("T"," ")+" (device time, zone unknown)";
+ const millis=Date.parse(value);
+ if(!Number.isFinite(millis))return "Unknown";
+ const utc=timestampFormat.format(millis)+" UTC";
+ return basis==="dual"?localTimeFormat.format(millis)+" local · "+utc:utc;
+}
+function portGroup(port,isPrivate){
+ const speed=port.name.match(/^(100GE|40GE|25GE|10GE|XGE|GE)\d+\/\d+\/\d+$/i)?.[1]?.toUpperCase();
+ if(speed&&(!isPrivate||port.kind==="physical"))return speed;
+ if(!isPrivate)return port.name.match(/^[A-Za-z0-9-]+(?=\d+\/)/)?.[0]||(port.name.includes("/")?port.name.split("/")[0]:"Interfaces");
+ return {physical:"Other physical ports",management:"Management",logical:"Logical interfaces",aggregate:"Aggregates",
+         virtual:"Virtual interfaces",unknown:"Unclassified interfaces"}[port.kind]||"Unclassified interfaces";
+}
+function compactPort(port,kind){
+ const suffix=port.name.match(/\d+(?:\.\d+)?$/)?.[0];
+ if(!suffix)return port.name;
+ return kind==="aggregate"?"LAG "+suffix:kind==="virtual"?"#"+suffix:suffix;
+}
+function renderPorts(device){
+ const groups=new Map();
+ for(const port of device.ports){
+  const group=portGroup(port,device.private);
+  if(!groups.has(group))groups.set(group,[]);
+  groups.get(group).push(port);
+ }
+ const order=["25GE","100GE","Management","Aggregates","Logical interfaces","Virtual interfaces"];
+ const rank=key=>order.includes(key)?order.indexOf(key):order.length;
+ const sorted=[...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,undefined,{numeric:true}));
+ const legend=node("div",undefined,"port-legend");
+ legend.append(node("span","● Up","link-up"),node("span","● Down","link-down"),node("span","● Unknown state","link-unknown"),node("span","Dotted border = unknown health"),
+               node("span","Link state is not a fault verdict."));
+ const cards=sorted.map(([key,ports])=>{
+  const group=node("div",undefined,"port-group"),grid=node("div",undefined,"port-bank");
+  const bank=key==="25GE"?48:key==="100GE"?6:0;
+  const paired=bank&&/CE6863/i.test(device.model)&&ports.every(port=>{
+   const match=port.name.match(new RegExp("^"+key+"1/0/([0-9]+)$"));
+   return match&&Number(match[1])>=1&&Number(match[1])<=bank;
+  });
+  group.classList.add(key==="25GE"?"chassis-25ge":key==="100GE"?"chassis-100ge":"chassis-other");
+  group.append(node("h3",key+" · "+ports.length+" interfaces"),grid);
+  if(paired){
+   grid.classList.add("paired-bank",key==="100GE"?"bank-100ge":"bank-25ge");
+   grid.setAttribute("aria-label",key+" port bank");
+   grid.tabIndex=0;
+   group.append(node("small","Odd above even · illustrative numbering; physical orientation unverified","muted"));
+  }
+  for(const port of ports.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))){
+   const physical=port.physical??port.state;
+   const link=physical==="up"?"up":["down","administratively down","error down","shutdown","*down"].includes(physical)?"down":"unknown";
+   const button=node("button",compactPort(port,port.kind),"port "+status(port.health)+" link-"+link);
+   button.type="button";button.dataset.interface=port.name;button.title=port.name+" · "+evidence(physical)+" · "+status(port.health);
+   button.setAttribute("aria-label",button.title);
+   if(paired){
+    const n=Number(port.name.split("/").at(-1)),pair=node("span",n%2?"▲":"▼","port-direction");
+    pair.setAttribute("aria-hidden","true");button.prepend(pair);
+    button.classList.add("pair-"+Math.ceil(n/2),n%2?"odd-port":"even-port");
+   }
+   button.append(node("small",link==="unknown"?"?":link));
+   button.setAttribute("aria-expanded","false");button.setAttribute("aria-controls","inspector");
+   button.addEventListener("click",()=>inspect(port,button));grid.append(button);
+  }
+  return group;
+ });
+ $("ports").replaceChildren(...cards,legend);
+}
+let inspectedDevice;
+function render(d){
+ inspectedDevice=d;
+ d={...d,private:activeMode==="private"&&privateAuthorized};
+ trafficChart(d);
+ selectedPort=null;$("inspector").hidden=true;$("inspector").replaceChildren();
+ const counts=Object.fromEntries(healths.map(s=>[s,d.ports.filter(p=>status(p.health)===s).length]));
+ const verdict=d.private?status(d.verdict):counts.CRITICAL?"CRITICAL":counts.WARNING?"WARNING":counts.UNKNOWN||!d.ports.length?"UNKNOWN":"NORMAL";
+ $("verdict").className="verdict-panel "+verdict;
+ $("verdict").replaceChildren(node("div",verdict,"verdict-word"),node("div",d.model+" · "+d.name,"verdict-device"),node("p",d.private?"Saved capture · "+formatTime(d.collectedAt)+" · "+d.unresolved.length+" unresolved mandatory assessments.":counts.CRITICAL+" critical, "+counts.WARNING+" warning and "+counts.UNKNOWN+" unresolved port assessments. Port evidence only; not a complete device verdict.","muted"));
+ const coverage=d.interfaceCoverage;
+ const percent=(n,total)=>total?Math.round(100*n/total)+"% ("+n+"/"+total+")":"Unknown";
+ if(d.private&&coverage){
+  $("kpis").replaceChildren(metric("Critical interfaces",counts.CRITICAL,"CRITICAL"),
+   metric("Warning interfaces",counts.WARNING,"WARNING"),
+   metric("Observed state coverage",percent(coverage.observed,coverage.total)),
+   metric("Health assessment coverage",percent(coverage.assessed,coverage.applicable)),
+   metric("Observed active alarms",d.alarms.length));
+  $("kpis").append(node("p",coverage.missingIntent+" observed interfaces lack configured intent. "+
+   "Known link states do not establish interface health.","coverage-note"));
+ }else $("kpis").replaceChildren(metric("Critical ports",counts.CRITICAL,"CRITICAL"),metric("Warning ports",counts.WARNING,"WARNING"),
+   metric("Active demo alarms",d.alarms.length),metric("Unknown ports",counts.UNKNOWN,"UNKNOWN"),
+   metric("Port assessment coverage",d.ports.length?Math.round(100*(d.ports.length-counts.UNKNOWN)/d.ports.length)+"%":"Unavailable"));
+ if(d.private){
+  const domains=node("div",undefined,"assessment-domains");
+  const redundancy=d.protocolEvidence?.filter(item=>item.metric.startsWith("mlag_"))??[];
+  domains.append(metric("Device health assessment",verdict,verdict),
+   metric("Device alarm severities",d.alarms.length?[...new Set(d.alarms.map(a=>a.severity))]
+     .map(level=>level+" "+d.alarms.filter(a=>a.severity===level).length).join(" · "):"No records observed"),
+   metric("Interface health",d.interfaceCoverage.assessed+" of "+d.interfaceCoverage.applicable+" assessed"),
+   metric("Service impact","Unknown · dependencies unverified"),
+   metric("Redundancy",redundancy.map(item=>metricLabel(item.metric)+" "+status(item.state)).join(" · ")||"Unknown"),
+   metric("Security findings","Not assessed by this capture"),
+   metric("Evidence completeness",d.unresolved.length+" mandatory assessments unresolved"));
+  $("verdict").append(domains);
+ }
+ $("findings-list").replaceChildren(...(d.private?operationalFindings(d):d.alarms.length?d.alarms.map(a=>{const p=d.ports.find(p=>p.name===a.interface),el=node("article",undefined,"finding "+status(a.severity));el.append(node("h3",a.severity+" · "+a.interface),node("p",a.message),metric("Observed CRC counter",p.crc),node("p","Counter delta and threshold interval unavailable. Inspect both link endpoints before concluding a fault is increasing.","muted"));return el}):[node("p","No alarm records in this dataset.")]));
+
+ renderPorts(d);
+ const ns="http://www.w3.org/2000/svg";
+ function gauge(label,v){const el=node("div",undefined,"gauge"),svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" "+pct(v));for(const cls of ["gauge-track","gauge-value"]){const c=document.createElementNS(ns,"circle");for(const [k,val] of Object.entries({cx:50,cy:50,r:40,class:cls,fill:"none","stroke-width":9}))c.setAttribute(k,val);if(cls==="gauge-value"){c.setAttribute("pathLength","100");c.setAttribute("stroke-dasharray",Number.isFinite(v)?v+" 100":"0 100");c.setAttribute("transform","rotate(-90 50 50)")}svg.append(c)}const t=document.createElementNS(ns,"text");t.setAttribute("x",50);t.setAttribute("y",55);t.setAttribute("text-anchor","middle");t.textContent=Number.isFinite(v)?pct(v):"?";svg.append(t);el.append(svg,node("strong",label),node("small",Number.isFinite(v)?"Observed utilization":"Unavailable","muted"));return el}
+ const gauges=node("div",undefined,"gauges");gauges.append(gauge("CPU",d.cpu),gauge("Memory",d.memory),gauge("Storage",d.storage??null));
+ const fans=node("div",undefined,"hardware-grid"), power=node("div",undefined,"hardware-grid");
+ for(const h of d.hardware){const card=node("div",undefined,"hardware-card "+status(h.state));const fan=/^Fan /i.test(h.name);if(fan&&h.running===true)card.className+=" running";if(fan){const svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 40 40");svg.setAttribute("class","fan-icon");svg.setAttribute("aria-hidden","true");for(const a of [0,90,180,270]){const p=document.createElementNS(ns,"path");p.setAttribute("d","M20 17 C7 13 12 1 19 5 Q26 9 20 17");p.setAttribute("transform","rotate("+a+" 20 20)");svg.append(p)}card.append(svg)}card.append(node("strong",h.name),node("span",status(h.state)),node("small",fan?(h.speedPercent==null?"Speed unavailable":h.speedPercent+"% speed"):(h.watts==null?"Power reading unavailable":h.watts+" W"),"muted"));(fan?fans:power).append(card)}
+ const thermal=node("div",undefined,"thermal");thermal.append(node("h3","Temperature sensors"));for(const t of d.sensors||[]){const state=d.private?status(t.health):t.celsius>=t.critical?"CRITICAL":t.celsius>=t.warning?"WARNING":"NORMAL",row=node("div",undefined,"thermal-row "+state),bar=node("meter");bar.min=0;bar.max=Math.max(t.critical,t.celsius);bar.value=t.celsius;bar.low=t.warning;bar.high=t.critical;bar.optimum=0;bar.title=(d.private?"Configured":"Illustrative")+" thresholds: warning "+t.warning+" °C; critical "+t.critical+" °C";row.append(node("strong",t.name+" · "+t.celsius+" °C"));if(Number.isFinite(t.critical)&&Number.isFinite(t.warning)&&t.celsius>=0&&t.critical>0)row.append(bar);row.append(node("small",state+" · warning "+reading(t.warning," °C")+" · critical "+reading(t.critical," °C")));thermal.append(row)}if(!d.sensors?.length)thermal.append(node("p","Temperature evidence unavailable.","muted"));
+ const cooling=node("div",undefined,"cooling");
+ cooling.append(node("h3","Cooling fans"),fans.children.length?fans:node("p","Cooling evidence unavailable.","muted"),
+                node("h3","Power supplies"),power.children.length?power:node("p","Power supply inventory unavailable.","muted"));
+ $("resources").replaceChildren(gauges,thermal,cooling);
+ const extra=node("div",undefined,"discovery");extra.append(node("h3","Neighbor and management evidence"));for(const n of d.neighbors||[])extra.append(metric(n.protocol+" · "+n.role,n.name),node("p","Remote port: "+n.remote+" · physical adjacency not verified.","muted"));if(!d.neighbors?.length)extra.append(node("p","Neighbor discovery evidence unavailable.","muted"));if(d.snmp)extra.append(...[["SNMP version",d.snmp.version],["Security mode",d.snmp.security],["Configured targets",d.snmp.targets],["Trap delivery","Unknown"]].map(([k,v])=>{const row=node("div",undefined,"kv");row.append(node("span",k,"muted"),node("strong",v));return row}),node("p","Configuration does not establish trap delivery.","muted"));else if(d.private){
+  const reported=d.managementEvidence||[];
+  const versions=reported.find(item=>item.metric==="snmp_versions");
+  const targets=reported.find(item=>item.metric==="snmp_trap_targets");
+  extra.append(metric("Configured SNMP versions",evidence(versions?.observed),status(versions?.state)),
+               metric("Configured trap targets observed",evidence(targets?.observed),status(targets?.state)));
+  const counters=reported.filter(item=>item.metric==="snmp_error_increase"&&item.observed);
+  if(!counters.length)extra.append(metric("Cumulative SNMP errors","Unknown"),metric("Historical SNMP error increases","Unknown"));
+  for(const counter of counters){
+   const label=counter.subject?"SNMP "+metricLabel(counter.subject):"SNMP errors";
+   extra.append(metric(label+" · cumulative",evidence(counter.observed.cumulative)),
+                metric(label+" · historical increase",evidence(counter.observed.increase),status(counter.state)));
+  }
+  extra.append(node("p","Trap delivery remains unknown. Configuration alone cannot establish delivery.","muted"));
+  const runtime=node("details");
+  runtime.append(node("summary","SNMP runtime verification"),node("p","Polling availability and success: unverified."),
+   node("p","Trap listener availability, receipt and processing: unverified by this capture."));
+  extra.append(runtime);
+ }else extra.append(node("p","SNMP evidence unavailable.","muted"));
+ $("management").replaceChildren(extra);
+ const paths=$("paths");paths.replaceChildren();
+ if(d.private&&d.documentedLinks?.length){
+  const documented=node("div",undefined,"relationship-details");
+  for(const link of d.documentedLinks){
+   const card=node("article",undefined,"relationship-detail");
+   card.append(node("strong",link.localDevice+" · "+link.interface+" → "+link.remoteDevice+" · "+link.remotePort),
+    node("p",link.provenance+" · "+link.role+" · "+rate(link.documentedMbps),"muted"),
+    node("p","Observed local CLI: "+evidence(link.physical)+"/"+evidence(link.protocol)+" · "+rate(link.operatingMbps)),
+    node("p","STP: "+evidence(link.stpRole)+" · "+evidence(link.stpState)),
+    node("p","VLAN mapping: "+(link.vlanMappings.map(([outer,inner])=>outer+" → "+inner).join(", ")||"Unknown")),
+    node("small","Remote endpoint is documented. No automatic discovery claim.","muted"));
+   for(const observation of (d.cliNeighbors||[]).filter(row=>row.interface.toLowerCase()===link.interface.toLowerCase())){
+    const agrees=observation.device.toLowerCase()===link.remoteDevice.toLowerCase()&&observation.port===link.remotePort;
+    card.append(node("p","CLI LLDP: "+observation.device+" · "+observation.port+
+     (agrees?" · Matches documented endpoint":" · Different reported endpoint or naming"),"muted"));
+   }
+   documented.append(card);
+  }
+  paths.append(documented);
+ }
+ if(d.private){
+  const other=(d.cliNeighbors||[]).filter(row=>!(d.documentedLinks||[]).some(link=>link.interface.toLowerCase()===row.interface.toLowerCase()));
+  for(const row of other)paths.append(node("p","CLI LLDP: "+row.interface+" → "+row.device+" · "+row.port,"muted"));
+ }
+ if(d.topology){
+ const t=d.topology,peer=(d.neighbors||[]).find(n=>n.protocol==="DFS"),svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 900 250");svg.setAttribute("class","topology-svg detailed-topology");svg.setAttribute("role","img");svg.setAttribute("aria-label",(d.private?"Saved M-LAG evidence: DAD ":"Synthetic M-LAG relationship: DAD ")+status(t.links?.dad)+", peer-link "+status(t.links?.peerLink)+", heartbeat "+status(t.links?.heartbeat));
+ const add=(tag,attrs,label)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;svg.append(n);return n};
+ const short=(v,max=30)=>String(v??"Unknown").length>max?String(v).slice(0,max-1)+"…":String(v??"Unknown");
+ const relationships=[["DAD",t.dad,"dad","M240 95 Q450 -20 660 95",42,"Dual-Active Detection (DAD): helps detect split-brain when the peer-link fails. Loss reduces independent detection protection."],["Peer-link",t.peerLink,"peerLink","M240 125 H660",125,"Peer-link: synchronizes peer state and carries traffic as required. Check member state, CRC deltas and utilization if degraded."],["Heartbeat",null,"heartbeat","M240 155 Q450 250 660 155",207,"Heartbeat: monitors peer liveness. Check reachability and detection configuration; loss alone does not prove peer failure."]];
+ for(const [label,id,key,path,y,help] of relationships){const state=status(t.links?.[key]);const unverified=d.private&&(!peer||!id);
+ add("path",{d:path,class:"path "+state+(unverified?" unverified":"")+(key==="dad"?" dad-path":"")});const rect=add("rect",{x:318,y:y-15,width:264,height:30,rx:7,class:"relationship "+state});const tip=document.createElementNS(ns,"title");tip.textContent=help+" Status: "+state+". Interface: "+(id??"Not collected");rect.append(tip);add("text",{x:450,y:y+5,"text-anchor":"middle",class:"relationship-label "+state},label+" · "+state).append(tip.cloneNode(true))}
+ for(const [x,name,role,model,side] of [[10,d.name,t.role,d.model,"Local device"],[660,peer?.name??"Peer unavailable",peer?.role??t.peerRole??"Unknown",peer?.model??"Model not collected",peer?"Reported peer":"Peer identity unverified"]]){add("rect",{x,y:76,width:230,height:100,rx:10,class:"device-box"});add("rect",{x:x+75,y:85,width:80,height:15,rx:3,class:"switch-face"});for(let i=0;i<8;i++)add("rect",{x:x+80+i*9,y:90,width:5,height:5,rx:1,class:"switch-port"});add("text",{x:x+115,y:118,"text-anchor":"middle"},short(name,25));add("text",{x:x+115,y:137,"text-anchor":"middle",class:"sub"},short(model,32));add("text",{x:x+115,y:158,"text-anchor":"middle",class:"role-label"},short(role)+" · "+side)}
+ paths.append(svg);
+ const legend=node("div",undefined,"topology-legend");for(const state of healths)legend.append(node("span",state,"severity "+state));paths.append(legend);
+ const members=node("div",undefined,"lacp-sides");for(const side of ["Local","Peer"]){const group=node("div",undefined,"lacp-side");group.append(node("h3",side+" switch · LACP members"));const bank=node("div",undefined,"lacp-members");for(const m of (t.members||[]).filter(m=>m.side===side)){const tile=node("div",undefined,"member "+({Selected:"NORMAL",Unselected:"WARNING",Unknown:"UNKNOWN"}[m.state]));tile.append(node("strong",m.port),node("span",m.state));tile.tabIndex=0;tile.title="LACP (Link Aggregation Control Protocol). "+(m.state==="Selected"?"Selected for aggregation; forwarding requires additional evidence.":m.state==="Unselected"?"Not selected for aggregation; investigate expected membership.":"Member state not established.");tile.setAttribute("aria-label",m.port+" "+m.state+". "+tile.title);bank.append(tile)}group.append(bank.children.length?bank:node("p","Member evidence unavailable.","muted"));members.append(group)}paths.append(members);
+ const details=node("div",undefined,"relationship-details");for(const [label,id,key,path,y,help] of relationships){const card=node("div",undefined,"relationship-detail");const info=node("details");info.append(node("summary","ⓘ "+(label==="DAD"?"Dual-Active Detection (DAD)":"About "+label)),node("p",help));info.className="topology-help";card.append(node("small",id??"Interface or endpoint not collected","muted"),info);details.append(card)}paths.append(details);
+ if(d.private){
+  paths.append(node("p","Dotted paths are unverified relationships. Observed status does not prove physical connectivity or peer identity.","muted"));
+  if(t.peerLinkSource)paths.append(node("p","Peer-link: "+t.peerLink+" · "+t.peerLinkSource+
+   " · Local link "+evidence(t.peerLinkPhysical)+" · Available selected capacity per direction "+rate(t.selectedAvailableMbps),"muted"));
+  if(t.localDfsAddress||t.peerDfsAddress)paths.append(node("p","DFS address evidence · Local "+
+   evidence(t.localDfsAddress)+" · Peer "+evidence(t.peerDfsAddress),"muted"));
+  if(t.dfsLocalInterface)paths.append(node("p","Local DFS endpoint matches routed interface "+
+   t.dfsLocalInterface+" · Independent DAD state remains "+status(t.links?.dad),"muted"));
+  if(t.dadSource)paths.append(node("p","DAD: "+t.dad+" · "+t.dadSource,"muted"));
+  if(t.stpRootBridge)paths.append(node("p","CLI STP root bridge: "+t.stpRootBridge+" · Direct neighbor unverified","muted"));
+  if(t.rolesReported?.length&&t.role==="Unknown")paths.append(node("p","Reported DFS roles (device attribution unverified): "+t.rolesReported.join(", "),"muted"));
+ }else paths.append(node("p","Synthetic evidence only. DFS roles do not imply active/standby forwarding. Unknown peer-side members are not confirmed failures; aggregate identity and downstream endpoint are not established.","muted"));
+ }else if(d.private&&d.protocolEvidence?.length){
+  for(const item of d.protocolEvidence)paths.append(metric(metricLabel(item.metric),evidence(item.observed),status(item.state)),node("p",item.source.join(", ")||"Source unavailable","muted"));
+  paths.append(node("p","Observed states do not establish physical connectivity or peer identity.","muted"));
+ }else paths.append(node("p","Redundancy evidence unavailable for this profile.","muted"));
+ renderAlarms(d);
+}
+function renderAlarms(device){
+ const panel=$("events"),alarms=device.alarms;
+ const sectionHeading=$("alarms")?.querySelector("h2");
+ if(sectionHeading)sectionHeading.textContent=device.private?"Device alarms":"Active demo alarms";
+ const absent=device.absentAlarms||[];
+ const history=node("details");
+ history.append(node("summary","No longer present in the selected complete alarm capture ("+absent.length+")"));
+ for(const alarm of absent)history.append(node("p",alarm.severity+" · "+alarm.message));
+ if(!alarms.length){
+  panel.replaceChildren(node("p",device.private?"No active alarm records observed.":"No alarms in this fixture."));
+  if(absent.length)panel.append(history);
+  return;
+ }
+ const names=alarm=>alarm.interfaces??(alarm.interface?[alarm.interface]:[]);
+ const filters=node("div",undefined,"alarm-filters");
+ function filter(label,options){
+  const field=node("label",label),select=node("select");
+  for(const [value,title] of options){
+   const option=node("option",title);option.value=value;select.append(option);
+  }
+  select.addEventListener("change",update);field.append(select);filters.append(field);return select;
+ }
+ const severity=filter("Severity",[["","All severities"],...[...new Set(alarms.map(a=>a.severity))].map(v=>[v,v])]);
+ const interfaces=[...new Set(alarms.flatMap(names))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+ const iface=filter("Affected interface",[["","All interfaces"],...interfaces.map(v=>[v,v]),["?","Unknown interface"]]);
+ const order=filter("Sort by",[["new","Newest first"],["old","Oldest first"]]);
+ const table=node("table",undefined,"alarm-table"),head=node("thead"),header=node("tr"),body=node("tbody");
+ for(const title of ["Device severity","Interface","Alarm","Since",...(device.private?["Capture comparison"]:[])]){
+  const cell=node("th",title);cell.scope="col";header.append(cell);
+ }
+ const count=node("p",undefined,"muted");count.setAttribute("role","status");
+ const grouping=node("p",undefined,"muted");
+ table.setAttribute("aria-label","Active alarms");head.append(header);table.append(head,body);
+ function compare(a,b){
+  const basis=alarm=>!alarm.timestamp?2:alarm.timestampBasis==="device clock"?1:0;
+  const group=basis(a)-basis(b);
+  if(group||basis(a)===2)return group;
+  const difference=basis(a)===1?a.timestamp.localeCompare(b.timestamp):Date.parse(a.timestamp)-Date.parse(b.timestamp);
+  return order.value==="old"?difference:-difference;
+ }
+ function update(){
+  const matched=alarms.filter(alarm=>(!severity.value||alarm.severity===severity.value)&&
+    (!iface.value||(iface.value==="?"?!names(alarm).length:names(alarm).includes(iface.value)))).sort(compare);
+  count.textContent=matched.length+" of "+alarms.length+" alarms"+(alarms.some(a=>a.timestampBasis==="device clock")?
+    " · Device-clock times are sorted separately.":"");
+  const groups=new Map();
+  for(const alarm of matched)for(const name of names(alarm))groups.set(name,(groups.get(name)||0)+1);
+  grouping.textContent=[...groups].filter(([,count])=>count>1).map(([name,count])=>name+" · "+count+" related alarms").join(" | ");
+  grouping.hidden=!grouping.textContent;
+  body.replaceChildren(...matched.map(alarm=>{
+   const row=node("tr"),level=node("td"),affected=node("td"),chips=node("div",undefined,"alarm-interfaces");
+   const color=device.private?"device-"+alarm.severity.toLowerCase():status(alarm.severity);
+   level.append(node("span",alarm.severity,"severity "+color));
+   for(const name of names(alarm)){
+    const selectable=device.ports.some(port=>port.name===name);
+    const chip=node(selectable?"button":"span",name,"alarm-interface");
+    if(selectable){chip.type="button";chip.setAttribute("aria-label","Inspect "+name);chip.addEventListener("click",()=>openPort(name))}
+    chips.append(chip);
+    const description=device.ports.find(port=>port.name===name)?.description;
+    if(description)chips.append(node("small",description,"muted"));
+   }
+   affected.append(chips.children.length?chips:node("span","Unknown","muted"));
+   const since=node("td",formatTime(alarm.timestamp,alarm.timestampBasis));
+   if(device.private){
+    const age=Date.parse(device.collectedAt)-Date.parse(alarm.timestamp);
+    if(alarm.timestampBasis==="offset"&&Number.isFinite(age)&&age>=0)
+     since.append(node("small",Math.floor(age/60000)+" min old at capture","muted"));
+   }
+   row.append(level,affected,node("td",alarm.message),since);
+   if(device.private)row.append(node("td",alarm.persistence||"Unknown"));
+   return row;
+  }));
+  table.hidden=!matched.length;
+ }
+ panel.replaceChildren(filters,count,grouping,table);if(absent.length)panel.append(history);update();
+}
+function inspect(p,button){
+ const el=$("inspector");
+ const collapse=()=>{el.hidden=true;selectedPort?.setAttribute("aria-expanded","false");selectedPort?.focus();selectedPort=null};
+ if(selectedPort===button&&!el.hidden){collapse();return}
+ selectedPort?.setAttribute("aria-expanded","false");selectedPort=button;button.setAttribute("aria-expanded","true");
+ const close=node("button","×");close.type="button";close.className="inspector-close";close.setAttribute("aria-label","Close interface inspector");close.title="Close inspector (Escape)";close.addEventListener("click",collapse);
+ const heading=node("div",undefined,"inspector-heading");heading.append(node("h3",p.name+" · Interface inspector"),close);
+ const grid=node("div",undefined,"inspector-metrics");grid.append(metric("Physical state",evidence(p.physical??p.state)),metric("Protocol state",evidence(p.protocol)),metric("Assessed health",status(p.health),status(p.health)),metric("Capacity",p.capacityMbps>=1000?p.capacityMbps/1000+" Gbps":reading(p.capacityMbps," Mbps")),metric(rateLabel("Input",p.rxBasis),rate(p.rxMbps)),metric(rateLabel("Output",p.txBasis),rate(p.txMbps)),metric("CRC counter",reading(p.crc)));
+ if(p.kind){
+  grid.append(metric("Physical port capability",rate(p.nominalPortMbps)),
+   metric("Reported RX / TX utilization",pct(p.rxUtil)+" / "+pct(p.txUtil)),
+   metric("Calculated RX / TX utilization",calculatedUtil(p.rxBasis==="CLI"?p.rxMbps*1e6:null,p.capacityMbps)+" / "+
+    calculatedUtil(p.txBasis==="CLI"?p.txMbps*1e6:null,p.capacityMbps)),
+   metric("CLI averaging window",reading(p.rateWindow," s")),
+   metric("Recorded RX / TX peak",rate(Number.isFinite(p.inputPeakBps)?p.inputPeakBps/1e6:null)+" / "+
+    rate(Number.isFinite(p.outputPeakBps)?p.outputPeakBps/1e6:null)),
+   metric("Recorded peak RX / TX utilization",calculatedUtil(p.inputPeakBps,p.capacityMbps)+" / "+calculatedUtil(p.outputPeakBps,p.capacityMbps)),
+   metric("Input errors · cumulative",reading(p.inputErrors)),
+   metric("RX / TX discards · cumulative",reading(p.inputDiscards)+" / "+reading(p.outputDiscards)),
+   metric("Switchport mode",evidence(p.switchport)),
+   metric("VLAN translation",p.vlanMappings?.map(([a,b])=>a+" → "+b).join(", ")||"Unknown"));
+  const knownRoles=["active","standby","reserved","unused","decommissioned","unknown"];
+  const role=typeof p.intent?.role==="string"?p.intent.role.toLowerCase():null;
+  const recognized=knownRoles.includes(role)?role:null;
+  const candidate=!p.intent&&/reserved for commissioning/i.test(p.description||"");
+  grid.append(metric("Operator intent",recognized||p.intent?.role||"Unknown"),
+   metric("Interface description",p.description||"Unknown"),
+   metric("Description-based intent candidate",candidate?"Reserved · confirm with operator":"None identified"));
+  const crc=inspectedDevice?.errorHistory?.filter(row=>row.interface===p.name&&row.metric==="crc_errors"
+   &&row.direction==="input"&&row.timestamp===inspectedDevice.collectedAt)??[];
+  const changes=new Set(crc.filter(row=>!row.reset).map(row=>row.increase));
+  const reset=crc.some(row=>row.reset);
+  grid.append(metric("Comparable input CRC change",reset?"Unknown · counter reset or wrap":
+    changes.size===1?reading([...changes][0]):"Unknown"),
+   metric("Output errors · cumulative",reading(p.outputErrors)));
+  const reason=metric("Assessment reason",evidence(p.assessmentReason));reason.classList.add("inspector-reason");
+  grid.append(metric("Interface type",p.kind),metric("Expected intent",evidence(p.intent)),reason);
+ }
+ el.replaceChildren(heading,grid);el.hidden=false;el.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();collapse()}};button.onkeydown=e=>{if(e.key==="Escape"&&selectedPort===button&&!el.hidden){e.preventDefault();collapse()}};
+}
+function preference(key,value){
+ try{if(value===undefined)return localStorage.getItem("netassure-ui-"+key);localStorage.setItem("netassure-ui-"+key,value)}catch{}
+}
+$("theme").addEventListener("click",()=>setTheme(!document.body.classList.contains("dark")));
+function setTheme(dark){
+ document.body.classList.toggle("dark",dark);$("theme").setAttribute("aria-pressed",String(dark));
+ preference("theme",dark?"dark":"light");
+}
+$("device").addEventListener("change",()=>{const d=dataset?.devices.find(d=>d.id===$("device").value);if(d)render(d)});
+let demo;
+function normalizeImport(data){
+ if(data?.schemaVersion===1)return data;
+ if(data?.source!=="synthetic-browser"||data.parsing_status!=="synthetic_fixture"||!Array.isArray(data.records)||data.records.length>1024)throw Error("Unsupported format: expected NetAssure v1 or synthetic Network Engineering export");
+ const dev=data.records.find(r=>r.type==="device"), ports=[];
+ for(const r of data.records.filter(r=>typeof r.name==="string"&&r.counters)){
+ const c=r.counters,capacityMbps=r.speedGbps*1000;
+ if(!Number.isFinite(c.intervalSeconds)||c.intervalSeconds<=0||!Number.isFinite(c.rxDeltaOctets)||!Number.isFinite(c.txDeltaOctets))throw Error("Missing valid counter interval or deltas");
+ ports.push({name:r.name,capacityMbps,state:["up","down"].includes(r.oper)?r.oper:"unknown",health:"UNKNOWN",rxMbps:c.rxDeltaOctets*8/c.intervalSeconds/1e6,txMbps:c.txDeltaOctets*8/c.intervalSeconds/1e6,crc:c.crcErrors});
+ }
+ if(!dev||!ports.length)throw Error("Missing device or interface records");
+ return {schemaVersion:1,synthetic:true,devices:[{id:data.ci,name:data.ci,model:dev.model,cpu:null,memory:null,ports,hardware:[],alarms:[],topology:null}]};
+}
+function validate(data){
+ const fail=()=>{throw Error("Invalid synthetic dataset schema")};
+ const str=v=>typeof v==="string"&&v.length>0&&v.length<=160;
+ const num=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=1e12;
+ const percent=v=>v===null||(num(v)&&v<=100);
+ const list=(v,max)=>Array.isArray(v)&&v.length<=max;
+ const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+ if(!obj(data)||data.schemaVersion!==1||data.synthetic!==true||!list(data.devices,32)||!data.devices.length)fail();
+ const ids=new Set();
+ for(const d of data.devices){
+  if(!obj(d)||!str(d.id)||ids.has(d.id)||!str(d.model)||!str(d.name)||!percent(d.cpu)||!percent(d.memory)||!list(d.ports,512)||!list(d.hardware,128)||!list(d.alarms,512))fail();
+  ids.add(d.id);const ports=new Set();
+  for(const p of d.ports){
+   if(!obj(p)||!str(p.name)||ports.has(p.name)||!["up","down","unknown"].includes(p.state)||!healths.includes(p.health)||!num(p.capacityMbps)||p.capacityMbps===0||!num(p.rxMbps)||!num(p.txMbps)||p.rxMbps>p.capacityMbps||p.txMbps>p.capacityMbps||!Number.isSafeInteger(p.crc)||p.crc<0)fail();
+   ports.add(p.name);
+  }
+  for(const h of d.hardware)if(!obj(h)||!str(h.name)||!healths.includes(h.state))fail();
+  for(const a of d.alarms)if(!obj(a)||!str(a.message)||!ports.has(a.interface)||!healths.includes(a.severity))fail();
+  if(d.topology!==null&&(!obj(d.topology)||!str(d.topology.role)||!["peerLink","dad"].every(k=>d.topology[k]===null||str(d.topology[k]))))fail();
+  if(d.topology?.links!==undefined&&(!obj(d.topology.links)||!["dad","peerLink","heartbeat"].every(k=>healths.includes(d.topology.links[k]))))fail();
+  if(d.topology?.members!==undefined&&(!list(d.topology.members,128)||d.topology.members.some(m=>!obj(m)||!["Local","Peer"].includes(m.side)||!str(m.port)||!["Selected","Unselected","Unknown"].includes(m.state))))fail();
+  if(d.storage!==undefined&&!percent(d.storage))fail();
+  if(d.sensors!==undefined&&(!list(d.sensors,128)||d.sensors.some(t=>!obj(t)||!str(t.name)||!num(t.celsius)||!num(t.warning)||!num(t.critical)||t.warning>=t.critical||t.celsius>200||t.critical>200)))fail();
+  for(const h of d.hardware)if((h.running!==undefined&&typeof h.running!=="boolean")||(h.speedPercent!==undefined&&!percent(h.speedPercent))||(h.watts!==undefined&&!num(h.watts)))fail();
+  if(d.neighbors!==undefined&&(!list(d.neighbors,512)||d.neighbors.some(n=>!obj(n)||!str(n.name)||!str(n.protocol)||!str(n.role)||!str(n.remote))))fail();
+  if(d.snmp!==undefined&&(!obj(d.snmp)||!str(d.snmp.version)||!str(d.snmp.security)||!Number.isSafeInteger(d.snmp.targets)||d.snmp.targets<0))fail();
+  if(d.history!==undefined){
+   if(!list(d.history,288))fail();let previous=-Infinity;
+   for(const p of d.history){if(!obj(p)||!str(p.timestamp)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(p.timestamp)||!Number.isFinite(Date.parse(p.timestamp))||new Date(p.timestamp).toISOString()!==p.timestamp||Date.parse(p.timestamp)<=previous||!num(p.rxMbps)||!num(p.txMbps))fail();previous=Date.parse(p.timestamp)}
+  }
+ }
+ return data;
+}
+function load(data,label){validate(data);dataset=data;$("device").replaceChildren(...data.devices.map(d=>{const opt=node("option",d.model+" · "+d.name);opt.value=d.id;return opt}));render(data.devices[0]);$("source").textContent=label;$("status").textContent="Synthetic telemetry loaded. No live devices connected."}
+
+/* Static portfolio history: fictional datasets only, scoped to this site and browser. */
+let browserHistoryEnabled=false, browserSnapshots=[], browserSelection="";
+const browserHistoryLimit=20;
+function admitBrowserDataset(parsed){
+ if(!parsed||typeof parsed!=="object")throw Error("Invalid dataset");
+ const stack=[parsed];
+ while(stack.length){
+  const v=stack.pop();if(!v||typeof v!=="object")continue;
+  if(v.private===true||v.synthetic===false||typeof v.classification==="string"&&/private|confidential|operational/i.test(v.classification))throw Error("Private or operational data is not accepted");
+  for(const value of Object.values(v))if(value&&typeof value==="object")stack.push(value);
+ }
+ if(parsed.schemaVersion!==1&&!(parsed.source==="synthetic-browser"&&parsed.parsing_status==="synthetic_fixture"))throw Error("Synthetic dataset required");
+ return validate(normalizeImport(parsed));
+}
+function browserHistoryDatabase(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open("netassure-synthetic-history-v1:"+location.pathname,1);
+  request.onupgradeneeded=()=>request.result.createObjectStore("captures",{keyPath:"id"});
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+  request.onblocked=()=>reject(Error("Browser history database blocked"));
+ });
+}
+function browserHistoryOperation(mode,operation){
+ return browserHistoryDatabase().then(db=>new Promise((resolve,reject)=>{
+  const tx=db.transaction("captures",mode),store=tx.objectStore("captures");
+  let result;
+  tx.oncomplete=()=>{db.close();resolve(result)};
+  tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||Error("Browser history transaction failed"))};
+  try{operation(store,v=>{result=v})}catch(e){tx.abort();reject(e)}
+ }));
+}
+function sortBrowserCaptures(rows){
+ return rows.sort((a,b)=>b.importedAt.localeCompare(a.importedAt)||b.id.localeCompare(a.id));
+}
+async function readBrowserHistory(){
+ const rows=await browserHistoryOperation("readonly",(store,done)=>{const req=store.getAll();req.onsuccess=()=>done(req.result)});
+ return sortBrowserCaptures(rows.filter(row=>{
+  try{return typeof row.id==="string"&&typeof row.filename==="string"&&typeof row.importedAt==="string"&&Number.isFinite(Date.parse(row.importedAt))&&admitBrowserDataset(row.data)}catch{return false}
+ })).slice(0,browserHistoryLimit);
+}
+async function saveBrowserCapture(data,filename){
+ data=admitBrowserDataset(data);
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(data)));
+ const id=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+ return browserHistoryOperation("readwrite",(store,done)=>{
+  const req=store.getAll();
+  req.onsuccess=()=>{
+   const rows=req.result;
+   if(rows.some(row=>row.id===id)){done({id,duplicate:true});return}
+   const item={id,filename:String(filename).slice(0,255),importedAt:new Date().toISOString(),data};
+   store.put(item);
+   for(const old of sortBrowserCaptures([...rows,item]).slice(browserHistoryLimit))store.delete(old.id);
+   done({id,duplicate:false});
+  };
+ });
+}
+function showBrowserCapture(id){
+ browserSelection=id;
+ const row=browserSnapshots.find(x=>x.id===id);
+ if(!row){load(demo,"Synthetic demo");$("capture-meta").hidden=true;$("file-info").textContent="Synthetic JSON only · Max 2 MiB";return}
+ load(admitBrowserDataset(row.data),"Browser synthetic history (not uploaded)");
+ const el=$("capture-meta");
+ const stamps=row.data.devices.map(d=>d.collectedAt);
+ const stamp=stamps[0];
+ const valid=typeof stamp==="string"&&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(stamp)&&Number.isFinite(Date.parse(stamp))&&new Date(stamp).toISOString()===stamp&&stamps.every(t=>t===stamp);
+ el.replaceChildren(node("strong",row.filename),node("p","Imported "+formatTime(row.importedAt,"dual")+" · Browser-local synthetic history","muted"),node("p","Capture time: "+(valid?formatTime(stamp,"dual"):"Unknown · individual sample timestamps appear in the data"),"muted"));
+ el.hidden=false;
+ $("file-info").textContent="Synthetic JSON only · saved in this browser";
+ $("status").textContent="Synthetic snapshot displayed. No data uploaded.";
+}
+function browserCaptureOptions(){
+ const control=$("capture-select"),base=node("option","Bundled demo");base.value="";
+ const options=browserSnapshots.map((row,i)=>{const o=node("option",(i===0?"Latest import · ":"")+row.filename+" · "+formatTime(row.importedAt,"dual"));o.value=row.id;return o});
+ control.replaceChildren(base,...options);control.value=browserSelection;
+ $("capture-control").hidden=false;
+}
+async function restoreBrowserHistory(){
+ try{browserSnapshots=await readBrowserHistory();browserSelection=browserSnapshots[0]?.id||"";browserCaptureOptions();showBrowserCapture(browserSelection)}
+ catch{$("status").textContent="Browser history unavailable. Synthetic imports still work in memory."}
+}
+async function clearBrowserHistory(){
+ if(importBusy||!confirm("Delete all saved synthetic snapshots in this browser?"))return;
+ importBusy=true;$("import").disabled=true;$("reset").disabled=true;
+ try{await browserHistoryOperation("readwrite",(store,done)=>{store.clear();done(true)});browserSnapshots=[];browserSelection="";browserCaptureOptions();showBrowserCapture("");$("status").textContent="Browser synthetic history cleared."}
+ catch{$("status").textContent="Unable to clear browser history."}
+ finally{importBusy=false;$("import").disabled=false;$("reset").disabled=false}
+}
+
+let privateToken=null, privateRevision=null, pollActive=false, privateAuthorized=false;
+let activeMode="synthetic", modeEpoch=0, lastRefresh=null, selectedCapture="";
+const launcherHelp="Run Start-NetAssurePrivate.ps1 to open a fresh authorized tab without restarting the server.";
+function modeBanner(title,detail,tone=""){
+ $("mode-title").textContent=title;
+ $("mode-help").textContent=detail;
+ $("mode-banner").className=("mode-banner "+tone).trim();
+}
+function clearPrivateDashboard(){
+ dataset=null;inspectedDevice=null;privateRevision=null;privateAuthorized=false;selectedPort=null;lastRefresh=null;
+ for(const id of ["device","verdict","kpis","findings-list","ports","inspector","chart","resources","management","paths","events","capture-meta"]){
+  $(id).replaceChildren();
+ }
+ $("capture-meta").hidden=true;
+ $("capture-control").hidden=true; $("capture-select").replaceChildren(); selectedCapture="";
+ $("inspector").hidden=true;
+ $("import").disabled=true;
+}
+function refreshMetadata(){
+ const device=dataset?.devices[0],stamp=device?.collectedAt;
+ const el=$("capture-meta");
+ if(activeMode!=="private"||!stamp){el.hidden=true;return}
+ const milliseconds=Date.now()-Date.parse(stamp);
+ const age=Number.isFinite(milliseconds)&&milliseconds>=0?milliseconds:null;
+ const minutes=age===null?null:Math.floor(age/60000);
+ const ageText=minutes===null?"Unknown":minutes<60?minutes+" min":Math.floor(minutes/60)+" h";
+ const freshness=age===null?"Unknown":age>86400000?"Stale (>24 h)":"Recent (≤24 h)";
+ const meta=device.capture||{};
+ const wasOpen=el.querySelector("details")?.open??false;
+ const identity=node("div",undefined,"capture-identity");
+ identity.append(node("strong",device.name),node("span","Alias "+device.id,"muted"),
+   node("span",meta.latest?"Latest imported capture":"Historical capture","capture-state"),
+   node("p",meta.filename||"Unknown · original filename was not retained","capture-filename"));
+ const timing=node("dl",undefined,"capture-timing");
+ function field(label,value){
+  const cell=node("div");cell.append(node("dt",label,"muted"),node("dd",value));return cell;
+ }
+ timing.append(field("Capture time",formatTime(stamp,"dual")),field("Capture age",ageText+" · "+freshness),
+   field("Last successful refresh",formatTime(lastRefresh,"dual")));
+ const details=node("details",undefined,"capture-details");details.open=wasOpen;
+ const extra=node("dl",undefined,"capture-timing");
+ extra.append(field("File generation",formatTime(meta.generatedAt,"dual")),field("Imported at",formatTime(meta.importedAt,"dual")));
+ details.append(node("summary","Source timestamps"),extra);
+ el.replaceChildren(identity,timing,details);
+ el.hidden=false;
+}
+function captureOptions(captures){
+ const control=$("capture-select"),latest=node("option","Latest");latest.value="";
+ const options=captures.slice(1).map(capture=>{
+  const option=node("option",formatTime(capture.timestamp,"dual")+(capture.filename?" · "+capture.filename:""));
+  option.value=capture.timestamp;return option;
+ });
+ if(selectedCapture&&selectedCapture===captures[0]?.timestamp){
+  const pinned=node("option",formatTime(captures[0].timestamp,"dual")+" · selected capture");
+  pinned.value=selectedCapture;options.unshift(pinned);
+ }
+ control.replaceChildren(latest,...options);control.value=selectedCapture;
+ $("capture-control").hidden=!captures.length;
+}
+$("capture-select")?.addEventListener("change",event=>{
+ if(browserHistoryEnabled&&activeMode==="synthetic"){if(!importBusy)showBrowserCapture(event.target.value);else event.target.value=browserSelection;return}
+ selectedCapture=event.target.value;
+ void refreshPrivate();
+});
+async function privateRequest(path,options={}){
+ const response=await fetch("/_local/"+path,{...options,headers:{...options.headers,Authorization:"Bearer "+privateToken},
+                                           cache:"no-store",redirect:"error",credentials:"omit"});
+ const body=await response.json();
+ if(!response.ok){const error=Error(body.error||"Private local server unavailable");error.status=response.status;throw error}
+ return body;
+}
+async function refreshPrivate(){
+ if(activeMode!=="private"||!privateToken||pollActive||importBusy)return;
+ const epoch=modeEpoch,requested=selectedCapture;
+ pollActive=true;
+ try{
+  const query=requested?"?capture="+encodeURIComponent(requested):"";
+  const data=await privateRequest("snapshot"+query);
+  if(epoch!==modeEpoch||requested!==selectedCapture)return;
+  privateAuthorized=true;
+  lastRefresh=new Date().toISOString();
+  modeBanner("Private Operational Mode","Authorized loopback session · saved captures stay on this computer.","private-mode");
+  $("source").textContent="Private operational · local only";
+  if(!importBusy)$("import").disabled=false;
+  captureOptions(data.captures||[]);
+  if(data.revision!==privateRevision&&data.devices.length){
+   dataset=data;privateRevision=data.revision;
+   const d=data.devices[0],option=node("option",d.model+" · "+d.name);option.value=d.id;
+   $("device").replaceChildren(option);render(d);
+  }
+  refreshMetadata();
+  $("status").textContent=data.devices.length?"Private capture displayed. Checks for saved updates every 60 seconds.":"Private mode authorized. Drop a saved collector JSON report to begin.";
+ }catch(error){
+  if(epoch!==modeEpoch)return;
+  if(error.status===404&&requested){selectedCapture="";return}
+  if(error.status===401){
+   privateToken=null;
+   clearPrivateDashboard();
+   modeBanner("Private Session Expired",launcherHelp,"mode-unverified");
+   $("source").textContent="Authorization required";
+   $("status").textContent="Private authorization expired. Import is disabled in this tab.";
+   return;
+  }
+  if(!privateAuthorized)modeBanner("Private Mode Unverified",launcherHelp,"mode-unverified");
+  $("status").textContent="Private refresh unavailable. Last successful view retained.";
+ }finally{
+  pollActive=false;
+  if((epoch!==modeEpoch||requested!==selectedCapture)&&activeMode==="private"&&privateToken)void refreshPrivate();
+ }
+}
+async function setMode(mode){
+ if(importBusy){$("dashboard-mode").value=activeMode;return}
+ const epoch=++modeEpoch;
+ activeMode=mode;
+ clearPrivateDashboard();
+ $("dashboard-mode").value=mode;
+ const operational=mode==="private";
+ $("reset").textContent=operational?"Exit private mode":"Restore demo";
+ $("reset").disabled=!operational&&!demo;
+ document.querySelector("footer").textContent=operational?
+  "NetAssure Web · Private saved-capture mode · No live device connections":
+  "NetAssure Web · Synthetic portfolio demonstration · Not a live monitoring system";
+ document.querySelector("#alarms h2").textContent=operational?"Active alarms":"Active demo alarms";
+ document.querySelector("#history > .muted").textContent=operational?
+  "Historical rates use comparable observations from private SQLite history.":
+  "Synthetic aggregate input/output rates, Mbps · UTC";
+ $("file-info").textContent=operational?"Saved collector JSON only · Max 4 MiB":"Synthetic JSON only · Max 2 MiB";
+ if(operational){
+  $("source").textContent=privateToken?"Verifying private session":"Authorization required";
+  modeBanner(privateToken?"Verifying Private Mode":"Private Authorization Required",
+             privateToken?"Checking authorization with the local server.":launcherHelp,"mode-unverified");
+  $("status").textContent=privateToken?"Checking private session.":launcherHelp;
+  await refreshPrivate();
+  return;
+ }
+ modeBanner("Synthetic Demo Mode","Fictional data only. Operational captures require an authorized private tab.");
+ try{
+  if(!demo){
+   const response=await fetch("data/demo.json");
+   if(!response.ok)throw Error("Fixture unavailable");
+   demo=validate(await response.json());
+  }
+  if(epoch!==modeEpoch)return;
+  load(demo,"Synthetic demo");
+  if(browserHistoryEnabled){browserSelection="";browserCaptureOptions()}
+  $("import").disabled=false;$("reset").disabled=false;
+ }catch{
+  if(epoch===modeEpoch)$("status").textContent="Unable to load the demo dataset.";
+ }
+}
+let importBusy=false;
+async function importFile(file){
+ if(!file||importBusy||$("import").disabled||(activeMode==="private"&&!privateAuthorized))return;
+ importBusy=true;$("import").disabled=true;$("reset").disabled=true;
+ try{
+  if(!/\.json$/i.test(file.name))throw Error("Choose a .json file");
+  if(file.size>(privateAuthorized?4:2)*1024*1024)throw Error("File exceeds "+(privateAuthorized?4:2)+" MiB limit");
+  if(privateAuthorized){
+   if(pollActive)throw Error("Wait for the current refresh and try again");
+   await privateRequest("import",{method:"POST",headers:{"Content-Type":"application/json","X-NetAssure-Source-Filename":encodeURIComponent(file.name)},body:file});
+   importBusy=false;selectedCapture="";
+   await refreshPrivate();
+   return;
+  }
+  let raw;
+  try{raw=await file.text()}catch(e){throw Error("Browser cannot read this file. Copy it to a readable local folder and select it again; check Windows permissions")}
+  const parsed=JSON.parse(raw.replace(/^\uFEFF/,""));
+  if(parsed?.classification?.includes("PRIVATE")||parsed?.synthetic===false)throw Error("Private operational capture detected. This tab is in Synthetic Demo Mode. Run Start-NetAssurePrivate.ps1 and import in the tab marked Private Operational Mode");
+  let data;
+  try{data=browserHistoryEnabled?admitBrowserDataset(parsed):validate(normalizeImport(parsed))}catch(e){throw Error("Unsupported JSON schema. Use a synthetic NetAssure schema v1 dataset or supported synthetic capture")}
+
+  if(browserHistoryEnabled){
+   try{const saved=await saveBrowserCapture(data,file.name);browserSnapshots=await readBrowserHistory();browserSelection=saved.id;browserCaptureOptions();showBrowserCapture(saved.id);$("status").textContent=saved.duplicate?"Duplicate synthetic capture already saved.":"Synthetic capture saved in this browser. No upload.";return}
+   catch{$("status").textContent="Browser storage unavailable; using memory only.";load(data,"Local synthetic file (not saved or uploaded)");$("capture-meta").hidden=true;browserSelection="";browserCaptureOptions();$("status").textContent="Browser storage unavailable; dataset loaded in memory only.";return}
+  }
+  load(data,"Local synthetic file (not uploaded)");
+  $("file-info").textContent=file.name+" · "+(file.size/1024).toFixed(2)+" KiB";
+  $("status").textContent="Import successful. "+data.devices.length+" device(s). Synthetic telemetry only.";
+ }catch(e){
+  if(activeMode==="private"&&privateToken&&e.status===401){
+   importBusy=false;await refreshPrivate();return;
+  }
+  $("status").textContent="Import rejected: "+(e instanceof SyntaxError?"Invalid JSON syntax":e.message)+". Previous dataset retained.";
+ }
+ finally{importBusy=false;$("import").disabled=activeMode==="private"?!privateAuthorized:!demo;$("reset").disabled=activeMode!=="private"&&!demo;$("import").value=""}
+}
+$("import").addEventListener("change",()=>importFile($("import").files[0]));
+const dropZone=$("drop-zone");
+function fileDrag(e){return Array.from(e.dataTransfer?.types||[]).includes("Files")}
+window.addEventListener("dragover",e=>{if(fileDrag(e))e.preventDefault()});
+window.addEventListener("drop",e=>{if(fileDrag(e))e.preventDefault()});
+dropZone.addEventListener("dragover",e=>{if(!fileDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect=$("import").disabled?"none":"copy";dropZone.classList.add("drag-active")});
+dropZone.addEventListener("dragleave",e=>{if(!dropZone.contains(e.relatedTarget))dropZone.classList.remove("drag-active")});
+dropZone.addEventListener("drop",e=>{e.preventDefault();dropZone.classList.remove("drag-active");if($("import").disabled)return;const files=e.dataTransfer.files;if(files.length!==1){$("status").textContent="Drop one JSON file at a time.";return}importFile(files[0])});
+$("reset").addEventListener("click",()=>{if(!importBusy)void setMode("synthetic")});
+$("dashboard-mode").addEventListener("change",()=>void setMode($("dashboard-mode").value));
+async function start(){
+ const theme=preference("theme");
+ if(theme)setTheme(theme==="dark");
+ if(location.protocol==="file:"){
+  $("status").textContent="Serve this dashboard over HTTP. Run Start-NetAssurePrivate.ps1 to use private mode.";
+  $("import").disabled=true;$("reset").disabled=true;return;
+ }
+ let local=false;
+ if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){
+  try{
+   const response=await fetch("/_local/mode",{cache:"no-store",redirect:"error"});
+   local=response.ok&&(await response.json()).privateMode===true;
+  }catch{}
+ }
+ $("mode-controls").hidden=!local;
+ if(local){
+  const authorizeTab=()=>{
+   const token=new URLSearchParams(location.hash.slice(1)).get("private");
+   if(!token||!/^[A-Za-z0-9_-]{32,}$/.test(token))return false;
+   privateToken=token;
+   const section=preference("navigation");
+   history.replaceState(null,"",location.pathname+location.search+
+                        (section&&document.getElementById(section.slice(1))?section:""));
+   return true;
+  };
+  window.addEventListener("hashchange",()=>{if(authorizeTab())void setMode("private")});
+  authorizeTab();
+  setInterval(refreshPrivate,60000);
+ }
+ browserHistoryEnabled=!local&&location.protocol==="https:"&&typeof indexedDB!=="undefined"&&!!globalThis.crypto?.subtle;
+ await setMode(privateToken?"private":"synthetic");
+ if(browserHistoryEnabled&&demo){
+  importBusy=true;$("import").disabled=true;$("reset").disabled=true;
+  const clear=node("button","Clear browser history");clear.type="button";clear.addEventListener("click",()=>void clearBrowserHistory());$("reset").after(clear);
+  try{await restoreBrowserHistory()}finally{importBusy=false;$("import").disabled=false;$("reset").disabled=false}
+  modeBanner("Synthetic Demo Mode","Fictional data only · imports stay in this browser · never import production captures.");
+ }
+}
+start();
+
+function initNavigation(){
+ const links=Array.from(document.querySelectorAll('nav a[href^="#"]'));
+ const entries=links.map(link=>({link,section:document.getElementById(link.hash.slice(1))})).filter(x=>x.section);
+ function activate(entry){for(const {link} of entries){if(link===entry.link)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current")}}
+ for(const entry of entries){entry.link.title=entry.link.textContent.trim();entry.link.addEventListener("click",()=>{activate(entry);preference("navigation",entry.link.hash)})}
+ function sync(){const offset=(document.querySelector("aside")?.getBoundingClientRect().bottom||0);const top=window.innerWidth>820?offset+24:24;let current=entries[0];for(const entry of entries){if(entry.section.getBoundingClientRect().top<=top)current=entry}if(current)activate(current)}
+ let pending=false;window.addEventListener("scroll",()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;sync()})}},{passive:true});window.addEventListener("resize",sync);window.addEventListener("hashchange",sync);sync();
+}
+initNavigation();
