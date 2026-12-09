@@ -243,6 +243,102 @@ function renderPorts(device){
  $("ports").replaceChildren(...cards,legend);
 }
 let inspectedDevice;
+
+/* Synthetic assessment policy; not vendor-certified or a service outage detector. */
+const demoSeverityRank={CRITICAL:3,WARNING:2,UNKNOWN:1,NORMAL:0};
+function syntheticStamp(d){
+ const v=d?.collectedAt;
+ return typeof v==="string"&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v?v:null;
+}
+function previousSyntheticDevice(d,rows,selected){
+ const stamp=syntheticStamp(d);
+ if(!stamp||!selected)return null;
+ if(rows.some(r=>r.id!==selected&&r.data.devices.some(x=>x.id===d.id&&x.model===d.model&&x.name===d.name&&syntheticStamp(x)===stamp)))return null;
+ const candidates=rows.filter(r=>r.id!==selected).flatMap(r=>r.data.devices.filter(x=>x.id===d.id&&x.model===d.model&&x.name===d.name).map(device=>({device,row:r,stamp:syntheticStamp(device)}))).filter(x=>x.stamp&&x.stamp<stamp).sort((a,b)=>b.stamp.localeCompare(a.stamp));
+ if(!candidates.length||candidates[1]?.stamp===candidates[0].stamp)return null;
+ return candidates[0];
+}
+function syntheticComparison(d,prior){
+ if(!prior)return null;
+ const before=prior.device,oldPorts=new Map(before.ports.map(p=>[p.name,p]));
+ const ports=d.ports.map(p=>{
+  const old=oldPorts.get(p.name);
+  if(!old||old.capacityMbps!==p.capacityMbps)return null;
+  const delta=p.crc>=old.crc?p.crc-old.crc:null;
+  return {name:p.name,oldState:old.state,state:p.state,crcBefore:old.crc,crc:p.crc,delta,oldRx:old.rxMbps,rx:p.rxMbps};
+ }).filter(Boolean);
+ const key=a=>JSON.stringify([a.interface,a.message]);
+ const oldKeys=new Set(before.alarms.map(key)),newKeys=new Set(d.alarms.map(key));
+ const delta=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?a-b:null;
+ return {prior,ports,cpu:delta(d.cpu,before.cpu),memory:delta(d.memory,before.memory),
+  newAlarms:d.alarms.filter(a=>!oldKeys.has(key(a))),persistent:d.alarms.filter(a=>oldKeys.has(key(a))),
+  absent:before.alarms.filter(a=>!newKeys.has(key(a)))};
+}
+function syntheticFindings(d,comparison){
+ const out=[],add=(severity,title,resource,observed,expected,action,source,alarms=[],port=null)=>{
+  out.push({severity,title,resource,observed,expected,action,source,alarms,port});
+ };
+ for(const [label,value] of [["CPU",d.cpu],["Memory",d.memory]]){
+  if(!Number.isFinite(value))continue;
+  if(value>=80)add(value>=95?"CRITICAL":"WARNING",label+" utilization elevated",d.name,value+"%","Below 80% · demo policy","Check resource consumers and compare sustained utilization.","Synthetic resource reading");
+ }
+ for(const p of d.ports){
+  const alarms=d.alarms.filter(a=>a.interface===p.name);
+  const change=comparison?.ports.find(x=>x.name===p.name);
+  const reasons=[];
+  if(["CRITICAL","WARNING"].includes(p.health))reasons.push("Reported health "+p.health);
+  if(p.state==="down")reasons.push("Link down");
+  if(change?.delta>0)reasons.push(change.delta+" new CRC errors");
+  const utilization=Math.max(p.rxMbps,p.txMbps)/p.capacityMbps*100;
+  if(utilization>=90)reasons.push(utilization.toFixed(1)+"% directional utilization");
+  if(!alarms.length&&!["CRITICAL","WARNING"].includes(p.health)&&!(change?.delta>0)&&utilization<90)continue;
+  const severity=[p.health,...alarms.map(a=>a.severity),change?.delta>0||utilization>=90?"WARNING":"NORMAL"].sort((a,b)=>(demoSeverityRank[b]||0)-(demoSeverityRank[a]||0))[0];
+  const title=alarms.length?"Interface alarm group":change?.delta>0?"Increasing CRC counter":utilization>=90?"High bandwidth utilization":"Interface health concern";
+  const action=change?.delta>0?"Inspect both link endpoints, optics and cabling; compare subsequent CRC counters.":p.state==="down"?"Confirm intended state and remote connectivity before recovery.":utilization>=90?"Review traffic demand, capacity and sustained utilization.":"Inspect interface evidence and associated alarms.";
+  add(severity,title,p.name,[...reasons,...alarms.map(a=>a.message)].join(" · ")||"Alarm observed","Expected role and service impact unverified",action,"Synthetic interface and alarm evidence"+(change?.delta>0?" · ordered capture comparison":""),alarms,p.name);
+ }
+ for(const t of d.sensors||[]){
+  if(t.celsius>=t.warning)add(t.celsius>=t.critical?"CRITICAL":"WARNING","Temperature threshold exceeded",t.name,t.celsius+" °C","Warning "+t.warning+" °C; critical "+t.critical+" °C","Review cooling, airflow and sensor history.","Synthetic sensor thresholds");
+ }
+ for(const h of d.hardware){
+  if(["CRITICAL","WARNING"].includes(h.state))add(h.state,"Hardware concern",h.name,h.state,"NORMAL","Inspect component status and redundancy.","Synthetic hardware state");
+ }
+ for(const [k,v] of Object.entries(d.topology?.links||{})){
+  if(["WARNING","CRITICAL","UNKNOWN"].includes(v))add(v,"Redundancy evidence: "+metricLabel(k),d.name,v,"NORMAL if applicable","Verify peer, member links and operational evidence; do not infer service outage.","Synthetic topology evidence");
+ }
+ return out.sort((a,b)=>(demoSeverityRank[b.severity]||0)-(demoSeverityRank[a.severity]||0));
+}
+function renderSyntheticFindings(d,comparison){
+ const findings=syntheticFindings(d,comparison);
+ if(!findings.length)return [node("p","No warning or critical findings under the demo policy. Missing evidence is not a health confirmation.")];
+ return findings.map(f=>{
+  const el=node("article",undefined,"finding "+f.severity),values=node("div",undefined,"finding-values");
+  values.append(metric("Affected resource",f.resource),metric("Observed",f.observed),metric("Expected / policy",f.expected));
+  el.append(node("h3",f.severity+" · "+f.title),values,node("p","Next check: "+f.action),node("p","Evidence: "+f.source+" · Service impact unverified","muted"));
+  if(f.alarms.length){const details=node("details");details.append(node("summary",f.alarms.length+" associated alarm record(s)"));for(const a of f.alarms)details.append(node("p",a.severity+" · "+a.message));el.append(details)}
+  if(f.port){const btn=node("button","Inspect interface");btn.type="button";btn.addEventListener("click",()=>openPort(f.port));el.append(btn)}
+  return el;
+ });
+}
+function renderSyntheticComparison(root,d,c){
+ const section=node("div",undefined,"finding comparison-panel");
+ section.append(node("h3","Changes since previous capture"));
+ if(!c){section.append(node("p","No unambiguous earlier capture with the same device identity and valid collection timestamp. Import time is not used as evidence time.","muted"));root.append(section);return}
+ const old=c.prior.device,fmt=v=>v===null?"Unknown":(v>0?"+":"")+v+" pp";
+ section.append(node("p","Compared with "+c.prior.row.filename+" · "+formatTime(c.prior.stamp,"dual"),"muted"));
+ const values=node("div",undefined,"finding-values");
+ values.append(metric("CPU change",fmt(c.cpu)),metric("Memory change",fmt(c.memory)),metric("Alarm records",old.alarms.length+" → "+d.alarms.length),metric("New / persistent / not observed",c.newAlarms.length+" / "+c.persistent.length+" / "+c.absent.length));
+ section.append(values);
+ const changes=c.ports.filter(p=>p.delta===null||p.delta>0||p.oldState!==p.state);
+ const details=node("details");details.append(node("summary",changes.length+" interface counter or state changes"));
+ for(const p of changes)details.append(node("p",p.name+" · "+p.oldState+" → "+p.state+" · CRC "+p.crcBefore+" → "+p.crc+" · "+(p.delta===null?"Reset/wrap possible; increase unknown":"Increase "+p.delta)));
+ if(!changes.length)details.append(node("p","No CRC increases or state changes among comparable interfaces."));
+ section.append(details);
+ const alarmDetails=node("details");alarmDetails.append(node("summary","Alarm lifecycle comparison"));
+ for(const [label,items] of [["New",c.newAlarms],["Persistent",c.persistent],["Not observed",c.absent]])for(const a of items)alarmDetails.append(node("p",label+" · "+a.interface+" · "+a.message));
+ section.append(alarmDetails,node("p","Not observed does not prove clearance. CRC differences are counter changes, not rates; lower counters are treated as unknown.","muted"));root.append(section);
+}
+
 function render(d){
  inspectedDevice=d;
  d={...d,private:activeMode==="private"&&privateAuthorized};
@@ -278,7 +374,9 @@ function render(d){
    metric("Evidence completeness",d.unresolved.length+" mandatory assessments unresolved"));
   $("verdict").append(domains);
  }
- $("findings-list").replaceChildren(...(d.private?operationalFindings(d):d.alarms.length?d.alarms.map(a=>{const p=d.ports.find(p=>p.name===a.interface),el=node("article",undefined,"finding "+status(a.severity));el.append(node("h3",a.severity+" · "+a.interface),node("p",a.message),metric("Observed CRC counter",p.crc),node("p","Counter delta and threshold interval unavailable. Inspect both link endpoints before concluding a fault is increasing.","muted"));return el}):[node("p","No alarm records in this dataset.")]));
+ const comparison=!d.private&&browserHistoryEnabled?syntheticComparison(d,previousSyntheticDevice(d,browserSnapshots,browserSelection)):null;
+ $("findings-list").replaceChildren(...(d.private?operationalFindings(d):renderSyntheticFindings(d,comparison)));
+ if(!d.private&&browserHistoryEnabled)renderSyntheticComparison($("findings-list"),d,comparison);
 
  renderPorts(d);
  const ns="http://www.w3.org/2000/svg";
@@ -603,7 +701,7 @@ function showBrowserCapture(id){
  const el=$("capture-meta");
  const stamps=row.data.devices.map(d=>d.collectedAt);
  const stamp=stamps[0];
- const valid=typeof stamp==="string"&&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(stamp)&&Number.isFinite(Date.parse(stamp))&&new Date(stamp).toISOString()===stamp&&stamps.every(t=>t===stamp);
+ const valid=!!syntheticStamp(row.data.devices[0])&&stamps.every(t=>t===stamp);
  el.replaceChildren(node("strong",row.filename),node("p","Imported "+formatTime(row.importedAt,"dual")+" · Browser-local synthetic history","muted"),node("p","Capture time: "+(valid?formatTime(stamp,"dual"):"Unknown · individual sample timestamps appear in the data"),"muted"));
  el.hidden=false;
  $("file-info").textContent="Synthetic JSON only · saved in this browser";
