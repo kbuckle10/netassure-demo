@@ -1090,6 +1090,32 @@
             }
           ]
         }
+      ],
+      "vlanDependencies": [
+        {
+          "name": "Demo application traffic",
+          "vlanId": 110,
+          "tagging": "tagged",
+          "aggregates": [
+            "Eth-Trunk0"
+          ]
+        },
+        {
+          "name": "Demo storage traffic",
+          "vlanId": 120,
+          "tagging": "tagged",
+          "aggregates": [
+            "Eth-Trunk0"
+          ]
+        },
+        {
+          "name": "Demo internal traffic",
+          "vlanId": 130,
+          "tagging": "untagged",
+          "aggregates": [
+            "Eth-Trunk0"
+          ]
+        }
       ]
     },
     {
@@ -1824,6 +1850,32 @@
                 }
               ]
             }
+          ]
+        }
+      ],
+      "vlanDependencies": [
+        {
+          "name": "Demo application traffic",
+          "vlanId": 110,
+          "tagging": "tagged",
+          "aggregates": [
+            "Port-channel1"
+          ]
+        },
+        {
+          "name": "Demo storage traffic",
+          "vlanId": 120,
+          "tagging": "tagged",
+          "aggregates": [
+            "Port-channel1"
+          ]
+        },
+        {
+          "name": "Demo internal traffic",
+          "vlanId": 130,
+          "tagging": "untagged",
+          "aggregates": [
+            "Port-channel1"
           ]
         }
       ]
