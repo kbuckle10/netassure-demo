@@ -1565,3 +1565,56 @@ initNavigation();
 
 function initBackToTop(){const button=document.getElementById("back-to-top");if(!button)return;function sync(){button.hidden=window.scrollY<400}button.addEventListener("click",()=>{window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})});window.addEventListener("scroll",sync,{passive:true});sync()}
 initBackToTop();
+
+
+/* Fictional collector inventory sandbox. No SSH, credentials, storage or API writes. */
+const collectorColumns=["id","profile","host","port","credential","jumpHost","jumpCredential","interval","enabled"];
+function validateCollectorRow(r){
+ if(!r||Object.keys(r).sort().join(",")!==[...collectorColumns].sort().join(","))throw Error("Unexpected inventory fields");
+ if(!/^DEMO-[A-Za-z0-9_-]{1,40}$/.test(r.id))throw Error("Use fictional DEMO- aliases");
+ if(!["extreme-exos","ce6863","huawei-vrp","cisco-ios"].includes(r.profile))throw Error("Unsupported profile");
+ const host=x=>typeof x==="string"&&(/^[a-z0-9][a-z0-9.-]*\.example\.invalid$/i.test(x)||/^(192\.0\.2|198\.51\.100|203\.0\.113)\.(?:[1-9]|[1-9]\d|1\d\d|2[0-4]\d|25[0-4])$/.test(x));
+ if(!host(r.host)||r.jumpHost&&!host(r.jumpHost))throw Error("Use reserved documentation addresses or example.invalid hosts");
+ if(!["EXOS","HUAWEI","CISCO"].includes(r.credential)|| (r.jumpHost?r.jumpCredential!=="MAE":r.jumpCredential!==""))throw Error("Choose a fictional credential reference and consistent jump route");
+ if(!/^\d+$/.test(String(r.port))||Number(r.port)<1||Number(r.port)>65535||!/^\d+$/.test(String(r.interval))||Number(r.interval)<1||Number(r.interval)>10080||!["true","false"].includes(r.enabled))throw Error("Invalid port, interval or enabled value");
+ return {...r,port:String(Number(r.port)),interval:String(Number(r.interval))};
+}
+function parseCollectorCsv(raw){
+ if(typeof raw!=="string"||raw.length>65536)throw Error("CSV exceeds 64 KiB");
+ const lines=raw.replace(/^\uFEFF/,"").trim().split(/\r?\n/);
+ if(lines.shift()!==collectorColumns.join(","))throw Error("Use exact template header; credentials are references only");
+ if(!lines.length||lines.length>64)throw Error("Use 1–64 rows");
+ return lines.map((line,i)=>{try{const cells=line.split(",");if(cells.length!==collectorColumns.length)throw Error("Unexpected column count");return validateCollectorRow(Object.fromEntries(collectorColumns.map((k,j)=>[k,cells[j].trim()]))) }catch(e){throw Error("Row "+(i+2)+": "+e.message)}});
+}
+function mergeCollectorRows(existing,added){
+ if(existing.length+added.length>64)throw Error("Maximum 64 configured NEs");
+ const seen=new Set(existing.map(r=>r.id.toLowerCase()));
+ for(const r of added){validateCollectorRow(r);if(seen.has(r.id.toLowerCase()))throw Error("Duplicate NE alias: "+r.id);seen.add(r.id.toLowerCase())}
+ return [...existing,...added];
+}
+function collectorYaml(rows){
+ const q=JSON.stringify;
+ return ["retention_days: 30","devices:"+(!rows.length?" []":""),...rows.flatMap(r=>["  - id: "+q(r.id),"    enabled: "+r.enabled,"    profile: "+q(r.profile),"    host: "+q(r.host),"    port: "+r.port,"    username_env: "+q(r.credential+"_USER"),"    password_env: "+q(r.credential+"_PASSWORD"),"    interval_minutes: "+r.interval,...(r.jumpHost?["    jump:","      host: "+q(r.jumpHost),"      port: 22","      username_env: "+q(r.jumpCredential+"_USER"),"      password_env: "+q(r.jumpCredential+"_PASSWORD")]:[])])].join("\n");
+}
+function initCollectorManagement(){
+ const root=$("collector-content");if(!root)return;
+ let rows=parseCollectorCsv(collectorColumns.join(",")+"\nDEMO-EXOS-01,extreme-exos,192.0.2.10,22,EXOS,,,15,false\nDEMO-CE-01,ce6863,192.0.2.20,22,HUAWEI,mae.example.invalid,MAE,15,false"),pending=null,editing=null;
+ const n=(tag,label,cls)=>node(tag,label,cls),btn=(label,fn)=>{const b=n("button",label);b.type="button";b.addEventListener("click",fn);return b};
+ const statusLine=n("p","Fictional configuration only. No collection or credential entry.","muted");statusLine.setAttribute("role","status");
+ const controls=n("div",undefined,"asset-finance-grid"),fields={};
+ const options={profile:["extreme-exos","ce6863","huawei-vrp","cisco-ios"],credential:["EXOS","HUAWEI","CISCO"],jumpCredential:["","MAE"],enabled:["false","true"]};
+ const labels={id:"NE alias",profile:"Vendor profile",host:"Management IP / host",port:"SSH port",credential:"Device credential profile",jumpHost:"Jump host (optional)",jumpCredential:"Jump credential profile",interval:"Collection interval (min)",enabled:"Enabled"};
+ for(const k of collectorColumns){const l=n("label",labels[k]),el=n(options[k]?"select":"input");if(options[k])for(const v of options[k]){const o=n("option",v||"None");o.value=v;el.append(o)}else{el.type="text";el.maxLength=160}fields[k]=el;l.append(el);controls.append(l)}
+ const reset=()=>{editing=null;const v={id:"DEMO-EXOS-03",profile:"extreme-exos",host:"192.0.2.30",port:"22",credential:"EXOS",jumpHost:"",jumpCredential:"",interval:"15",enabled:"false"};for(const k of collectorColumns)fields[k].value=v[k]};
+ reset();
+ const stats=n("div",undefined,"finding-values"),table=n("div",undefined,"ci-table-scroll"),yaml=n("pre",undefined,"collector-yaml");
+ function draw(){stats.replaceChildren(metric("Configured NEs",rows.length),metric("Direct SSH",rows.filter(r=>!r.jumpHost).length),metric("Via jump host",rows.filter(r=>r.jumpHost).length),metric("Enabled",rows.filter(r=>r.enabled==="true").length));const t=n("table",undefined,"ci-table"),head=n("tr");for(const l of ["NE","Profile","Host","Route","Credential","Interval","Enabled","Actions"])head.append(n("th",l));t.append(head);for(const r of rows){const tr=n("tr"),act=n("td");act.append(btn("Edit",()=>{editing=r.id;for(const k of collectorColumns)fields[k].value=r[k];statusLine.textContent="Editing "+r.id}),btn("Remove",()=>{rows=rows.filter(x=>x.id!==r.id);if(editing===r.id)reset();draw()}));tr.append(...[r.id,r.profile,r.host,r.jumpHost?"Via "+r.jumpHost:"Direct SSH",r.credential,r.interval+" min",r.enabled].map(x=>n("td",x)),act);t.append(tr)}table.replaceChildren(t);yaml.textContent=collectorYaml(rows)}
+ const save=btn("Save demo NE",()=>{try{const r=validateCollectorRow(Object.fromEntries(collectorColumns.map(k=>[k,fields[k].value.trim()])));rows=mergeCollectorRows(rows.filter(x=>x.id!==editing),[r]);reset();draw();statusLine.textContent="Fictional inventory updated in memory."}catch(e){statusLine.textContent=e.message}});
+ const bulk=n("textarea");bulk.rows=5;bulk.maxLength=65536;bulk.placeholder=collectorColumns.join(",");const preview=n("div");const apply=btn("Apply validated demo rows",()=>{try{if(!pending)return;rows=mergeCollectorRows(rows,pending);pending=null;apply.disabled=true;bulk.value="";preview.replaceChildren();draw();statusLine.textContent="Fictional bulk inventory updated in memory."}catch(e){statusLine.textContent=e.message}});apply.disabled=true;
+ bulk.addEventListener("input",()=>{pending=null;apply.disabled=true;preview.replaceChildren()});
+ const sample=btn("Load CSV template",()=>{bulk.value=collectorColumns.join(",")+"\nDEMO-EXOS-04,extreme-exos,198.51.100.4,22,EXOS,,,15,false\nDEMO-CE-04,ce6863,198.51.100.5,22,HUAWEI,mae.example.invalid,MAE,15,false";bulk.dispatchEvent(new Event("input"))});
+ const check=btn("Validate CSV",()=>{try{pending=parseCollectorCsv(bulk.value);mergeCollectorRows(rows,pending);preview.textContent=pending.length+" validated rows ready: "+pending.map(r=>r.id).join(", ");apply.disabled=false;statusLine.textContent="Validation passed."}catch(e){pending=null;apply.disabled=true;preview.textContent=e.message}});
+ const creds=n("div",undefined,"finding-values");for(const x of ["EXOS","HUAWEI","CISCO","MAE"])creds.append(metric(x,"Credential reference"));
+ root.replaceChildren(stats,table,n("h3","Add / edit network element"),controls,save,btn("Reset form",reset),n("h3","Credential profiles"),creds,n("p","Actual username and password entry is local-only. Never enter real addresses or secrets into this demo.","muted"),n("h3","Bulk onboarding · CSV"),n("p","Paste template CSV from Excel. Plain fields only; exact header required. Preview validates all rows before applying.","muted"),sample,bulk,check,apply,preview,n("h3","Generated YAML · Preview only"),yaml,statusLine);draw();
+}
+initCollectorManagement();
