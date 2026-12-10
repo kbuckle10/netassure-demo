@@ -5,10 +5,26 @@ export function validateProjection(data){
  const num=v=>v===null||typeof v==="number"&&Number.isFinite(v);
  const list=(v,n)=>Array.isArray(v)&&v.length<=n;
  const fail=()=>{throw Error("Unsupported enterprise projection")};
- if(!exact(data,"schemaVersion,classification,devices")||data.schemaVersion!==1||!["ENTERPRISE_OPERATIONAL_PROJECTION","FICTIONAL_ENTERPRISE_TEST"].includes(data.classification)||!list(data.devices,64)||!data.devices.length)fail();
+ if(!exact(data,"schemaVersion,classification,devices")||![1,2].includes(data.schemaVersion)||!["ENTERPRISE_OPERATIONAL_PROJECTION","FICTIONAL_ENTERPRISE_TEST"].includes(data.classification)||!list(data.devices,64)||!data.devices.length)fail();
  const ids=new Set();
  for(const d of data.devices){
-  if(!exact(d,"id,name,model,collectedAt,verdict,cpu,memory,storage,alarmsComplete,ports,neighbors,alarms")||!str(d.id,64)||!d.id||ids.has(d.id.toLowerCase())||!str(d.name)||!str(d.model)||!str(d.verdict,32)||!str(d.collectedAt,40)||!Number.isFinite(Date.parse(d.collectedAt))||!/(Z|[+-]\d\d:\d\d)$/.test(d.collectedAt)||![d.cpu,d.memory,d.storage].every(num)||typeof d.alarmsComplete!=="boolean"||!list(d.ports,1024)||!list(d.neighbors,2048)||!list(d.alarms,4096))fail();
+  if(!exact(d,"id,name,model,collectedAt,verdict,cpu,memory,storage,alarmsComplete,ports,neighbors,alarms"+(data.schemaVersion===2?",hardware,sensors,aggregates,topology,unresolvedCount,cpuProcesses":""))||!str(d.id,64)||!d.id||ids.has(d.id.toLowerCase())||!str(d.name)||!str(d.model)||!str(d.verdict,32)||!str(d.collectedAt,40)||!Number.isFinite(Date.parse(d.collectedAt))||!/(Z|[+-]\d\d:\d\d)$/.test(d.collectedAt)||![d.cpu,d.memory,d.storage].every(num)||typeof d.alarmsComplete!=="boolean"||!list(d.ports,1024)||!list(d.neighbors,2048)||!list(d.alarms,4096))fail();
+  if(data.schemaVersion===2){
+   const shape=(o,t,n=[],b=[])=>exact(o,[...t,...n,...b].join(","))&&t.every(k=>str(o[k]))&&n.every(k=>num(o[k]))&&b.every(k=>typeof o[k]==="boolean");
+   if(!Number.isSafeInteger(d.unresolvedCount)||d.unresolvedCount<0||!list(d.hardware,256)||!list(d.sensors,256)||!list(d.aggregates,256)||!list(d.cpuProcesses,512))fail();
+   for(const h of d.hardware)if(!shape(h,["name","state"],["speedPercent","watts","voltageV","currentA","ratedWatts"],["running"])||!h.name)fail();
+   for(const t of d.sensors)if(!shape(t,["name","health"],["celsius","warning","critical"])||!t.name||!Number.isFinite(t.celsius))fail();
+   for(const c of d.cpuProcesses)if(!shape(c,["process"],["fiveSecondPercent","oneMinutePercent","peakPercent"])||!c.process)fail();
+   for(const g of d.aggregates){
+    if(!exact(g,"name,mode,selectedKnownMbps,selectedCapacityComplete,memberInventoryComplete,members")||!str(g.name)||!g.name||!str(g.mode)||!num(g.selectedKnownMbps)||typeof g.selectedCapacityComplete!=="boolean"||typeof g.memberInventoryComplete!=="boolean"||!list(g.members,1024))fail();
+    for(const m of g.members)if(!shape(m,["port","selection","physical"],["capacityMbps"],["configured"])||!m.port)fail();
+   }
+   const t=d.topology;
+   if(t!==null){
+    if(!exact(t,"role,dad,peerLink,peerLinkPhysical,stpRootBridge,dadSource,peerLinkSource,selectedAvailableMbps,links,members")||!["role","dad","peerLink","peerLinkPhysical","stpRootBridge","dadSource","peerLinkSource"].every(k=>str(t[k]))||!num(t.selectedAvailableMbps)||!shape(t.links,["dad","peerLink","heartbeat"])||!list(t.members,1024))fail();
+    for(const m of t.members)if(!shape(m,["side","port","state"])||!m.port)fail();
+   }
+  }
   ids.add(d.id.toLowerCase());const ports=new Set();
   for(const p of d.ports){if(!exact(p,"name,state,physical,protocol,health,capacityMbps,rxMbps,txMbps,crc,rxUtil,txUtil")||!p.name||ports.has(p.name)||!["name","state","physical","protocol","health"].every(k=>str(p[k],128))||!["capacityMbps","rxMbps","txMbps","crc","rxUtil","txUtil"].every(k=>num(p[k])))fail();ports.add(p.name)}
   for(const n of d.neighbors)if(!exact(n,"interface,device,port,chassis,truncated")||!["interface","device","port","chassis"].every(k=>str(n[k]))||typeof n.truncated!=="boolean")fail();
