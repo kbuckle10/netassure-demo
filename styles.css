@@ -218,3 +218,32 @@ button,select{padding:5px 8px}
 .grouped-nav{display:flex;flex-direction:column;gap:2px;overflow:visible;min-width:0}.nav-primary,.nav-secondary,.nav-subgroup{display:flex;align-items:center;gap:4px;min-width:0}.nav-primary,.nav-secondary{overflow-x:auto}.nav-subgroup[hidden]{display:none!important}.nav-category{flex:none;font-size:12px;font-weight:600;padding:5px 10px;white-space:nowrap;border-color:transparent;background:transparent}.nav-category[aria-expanded=true]{background:var(--bg);border-color:var(--line);color:var(--accent)}.nav-category.nav-current{box-shadow:inset 0 -2px var(--accent)}.nav-subgroup a{font-size:12px;padding:4px 9px;white-space:nowrap;flex:none}.grouped-nav a[aria-current=location]{color:var(--accent)}aside:has(.grouped-nav){align-items:flex-start;padding-block:6px}aside:has(.grouped-nav) h1{padding-top:5px}section{scroll-margin-top:85px}.evidence-highlight{scroll-margin-top:90px}@media(max-width:820px){.grouped-nav{width:100%}.nav-category{padding:6px 8px}.nav-subgroup a{flex-direction:row;font-size:12px}main{padding-bottom:110px}section,.evidence-highlight{scroll-margin-top:12px}}
 
 .ci-table-scroll{overflow:auto;margin:8px 0}.ci-table{width:100%;border-collapse:collapse;font-size:12px}.ci-table th,.ci-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.ci-table th{color:var(--muted);font-weight:600}.ci-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}.ci-controls input{padding:5px 8px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:5px}.ci-graph{padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:7px;text-align:center}.ci-hub{display:inline-block;padding:8px 16px;border:1px solid var(--accent);border-radius:6px;font-weight:600}.ci-branches{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:12px 0 0}.ci-neighbor{position:relative;min-width:140px;text-align:left;max-width:100%;overflow-wrap:anywhere}.ci-neighbor:before{content:"";position:absolute;top:-13px;left:50%;height:12px;border-left:1px solid var(--accent)}.ci-neighbor>*{display:block}.ci-neighbor small,.ci-neighbor span{font-size:11px}.ci-graph p{margin:8px 0 0}
+
+#mobile-nav-toggle{display:none}
+@media(max-width:820px){
+ aside:has(.grouped-nav){display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px 10px max(6px,env(safe-area-inset-bottom))}
+ #mobile-nav-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;text-align:left;font-size:13px}
+ #mobile-nav-label{flex:1;min-width:0;overflow-wrap:break-word}
+ .grouped-nav:not(.mobile-open){display:none}
+ .grouped-nav.mobile-open{display:flex;max-height:55vh;overflow-y:auto}
+ .nav-primary,.nav-secondary,.nav-subgroup{flex-wrap:wrap;overflow:visible;align-items:stretch}
+ .nav-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nav-category{white-space:normal;min-height:40px;text-align:left}
+ .nav-subgroup{width:100%;gap:4px}
+ .nav-subgroup a{white-space:normal;min-height:38px;align-items:center;flex:1 1 130px}
+ main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .alarm-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .alarm-filters label{display:grid;gap:3px;min-width:0;font-size:12px}
+ .alarm-filters select{width:100%;min-height:36px;min-width:0}
+ .alarm-table{display:block;width:100%;table-layout:auto}
+ .alarm-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .alarm-table tbody{display:grid;gap:8px}
+ .alarm-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:9px;border:1px solid var(--line);border-radius:6px}
+ .alarm-table td{display:block;min-width:0;padding:2px 0;border:0;overflow-wrap:break-word;word-break:normal;white-space:normal}
+ .alarm-table td:before{content:attr(data-label);display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:3px}
+ .alarm-table td:nth-child(3){grid-column:1/-1}
+ .alarm-interface{max-width:100%;overflow-wrap:anywhere;min-height:32px}
+ .ci-table-scroll{max-width:100%}
+ .toolbar>*{min-width:0;max-width:100%}
+}
+@media(max-width:380px){.alarm-filters{grid-template-columns:minmax(0,1fr)}}
