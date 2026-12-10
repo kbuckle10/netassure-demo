@@ -1562,3 +1562,6 @@ function initNavigation(){
  let pending=false;window.addEventListener("scroll",()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;sync()})}},{passive:true});window.addEventListener("resize",sync);window.addEventListener("hashchange",hash);hash();
 }
 initNavigation();
+
+function initBackToTop(){const button=document.getElementById("back-to-top");if(!button)return;function sync(){button.hidden=window.scrollY<400}button.addEventListener("click",()=>{window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})});window.addEventListener("scroll",sync,{passive:true});sync()}
+initBackToTop();
