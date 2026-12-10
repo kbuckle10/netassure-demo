@@ -936,13 +936,36 @@ function renderCollectedRelationships(root,d){
  root.append(panel);
 }
 
+function renderVlanInventory(root,d){
+ const panel=node("article",undefined,"finding");
+ const entries=Array.isArray(d.vlanInventory)?d.vlanInventory:[];
+ panel.append(osiHeading("h3","Observed VLAN inventory",[2]),node("p","Source: show vlan. Port counts are not individual membership or tagging evidence. STP and VRRP flags do not identify peers.","muted"));
+ if(!entries.length){
+  panel.append(node("p",d.relationshipStatus?.vlan==="valid_empty"||d.relationshipStatus?.vlan==="parsed"?"No VLAN entries reported.":"VLAN inventory unavailable for this capture or profile.","muted"));
+  root.append(panel);return;
+ }
+ const search=node("input");search.type="search";search.placeholder="Filter VLAN ID, name or virtual router";search.setAttribute("aria-label","Filter observed VLAN inventory");
+ const count=node("p",undefined,"muted"),wrap=node("div",undefined,"ci-table-scroll"),table=node("table",undefined,"alarm-table");
+ const header=node("tr");for(const name of ["VLAN ID","Name","Active ports","Total ports","Virtual router","STP flag","VRRP flag"]){const cell=node("th",name);cell.scope="col";header.append(cell)}
+ const head=node("thead"),body=node("tbody");head.append(header);table.append(head,body);wrap.append(table);
+ const flag=v=>v===true?"Reported":v===false?"Not reported":"Unknown";
+ function refresh(){
+  const q=search.value.trim().toLowerCase();
+  const visible=entries.filter(v=>[v.vlanId,v.name,v.virtualRouter].some(x=>String(x??"").toLowerCase().includes(q)));
+  count.textContent=visible.length+" of "+entries.length+" observed VLAN entries";
+  body.replaceChildren();
+  for(const v of visible){const row=node("tr");for(const value of [v.vlanId,v.name,v.activePorts,v.totalPorts,v.virtualRouter,flag(v.stpReported),flag(v.vrrpReported)])row.append(node("td",String(value??"Unknown")));body.append(row)}
+ }
+ search.addEventListener("input",refresh);refresh();panel.append(search,count,wrap);root.append(panel);
+}
+
 function renderProtocolCoverage(root,d){
  const s=d.relationshipStatus;if(!s)return;
  const panel=node("article",undefined,"finding");
  panel.append(node("h3","Protocol evidence coverage"));
  const labels={parsed:"Collected",valid_empty:"Collected · no entries",not_collected:"Not collected",missing:"Missing",collection_failed:"Collection failed",cli_error:"CLI error",incomplete:"Partial evidence",unparsed:"Unparsed",unknown:"Unknown",not_configured:"Not configured",reported_groups:"Groups reported · peer details unavailable"};
  const values=node("div",undefined,"finding-values");
- for(const [label,key] of [["LLDP","lldp"],["LACP","lacp"],["STP","stp"],["M-LAG","mlag"]])values.append(metric(label,labels[s[key]]||"Unknown"));
+ for(const [label,key] of [["LLDP","lldp"],["LACP","lacp"],["STP","stp"],["M-LAG","mlag"],["VLAN","vlan"]])values.append(metric(label,labels[s[key]]||"Unknown"));
  panel.append(values);
  if(Number.isInteger(s.mlagGroupCount))panel.append(node("p","Reported M-LAG groups: "+s.mlagGroupCount,"muted"));
  if(d.stpDomains?.length){
@@ -1047,6 +1070,7 @@ function render(d){
  $("management").replaceChildren(extra);
  const paths=$("paths");paths.replaceChildren();
  if(d.private)renderProtocolCoverage(paths,d);
+ if(activeMode==="enterprise")renderVlanInventory(paths,d);
  if(d.private)renderCollectedRelationships(paths,d);
  if(d.private&&d.documentedLinks?.length){
   const documented=node("div",undefined,"relationship-details");
