@@ -403,10 +403,22 @@ function demoInterfaceAssessment(p){
  return {role,admin,oper,protocol,label,health,kind,reason};
 }
 
+function chassisGroup(device,port){
+ const name=port.name;
+ if(/X690-48x-2q-4c/i.test(device.model)&&/^\d+$/.test(name)){
+  const n=Number(name);
+  if(n>=1&&n<=48)return "Front ports 1–48";
+  if([49,53,57,61,65,69].includes(n))return "Additional ports";
+ }
+ if(!/CE6863/i.test(device.model)&&/^(?:[A-Za-z-]+)\d+\/\d+\/\d+(?:\/\d+)?$/.test(name)&&port.kind!=="logical"&&port.kind!=="virtual"){
+  const m=name.match(/^[A-Za-z-]+(\d+\/\d+)\//);if(m)return "Interface bank "+m[1];
+ }
+ return portGroup(port,device.private);
+}
 function renderPorts(device){
  const groups=new Map();
  for(const port of device.ports){
-  const group=portGroup(port,device.private);
+  const group=chassisGroup(device,port);
   if(!groups.has(group))groups.set(group,[]);
   groups.get(group).push(port);
  }
@@ -424,12 +436,13 @@ function renderPorts(device){
  }
  const cards=sorted.map(([key,ports])=>{
   const group=node("div",undefined,"port-group"),grid=node("div",undefined,"port-bank");
-  const bank=key==="25GE"?48:key==="100GE"?6:0;
-  const paired=bank&&/CE6863/i.test(device.model)&&ports.every(port=>{
+  const extreme=key==="Front ports 1–48";
+  const bank=key==="25GE"||extreme?48:key==="100GE"?6:0;
+  const paired=extreme||(bank&&/CE6863/i.test(device.model)&&ports.every(port=>{
    const match=port.name.match(new RegExp("^"+key+"1/0/([0-9]+)$"));
    return match&&Number(match[1])>=1&&Number(match[1])<=bank;
-  });
-  group.classList.add(key==="25GE"?"chassis-25ge":key==="100GE"?"chassis-100ge":"chassis-other");
+  }));
+  group.classList.add(key==="25GE"||extreme?"chassis-25ge":key==="100GE"?"chassis-100ge":"chassis-other");
   group.append(node("h3",key+" · "+ports.length+" interfaces"),grid);
   if(paired){
    grid.classList.add("paired-bank",key==="100GE"?"bank-100ge":"bank-25ge");
@@ -918,7 +931,7 @@ function renderCollectedRelationships(root,d){
   const cpu=node("details");cpu.append(node("summary","CPU process measurements (not overall CPU)"));
   const table=node("table",undefined,"alarm-table"),header=node("tr");
   for(const x of ["Process","5 seconds %","1 minute %","Peak %"])header.append(node("th",x));table.append(header);
-  for(const c of d.cpuProcesses){const r=node("tr");for(const x of [c.process,reading(c.fiveSecondPercent),reading(c.oneMinutePercent),reading(c.peakPercent)])r.append(node("td",x));table.append(r)}cpu.append(table);panel.append(cpu);
+  for(const c of d.cpuProcesses){const r=node("tr");for(const x of [c.process,reading(c.fiveSecondPercent),reading(c.oneMinutePercent),reading(c.peakPercent)])r.append(node("td",x));table.append(r)}cpu.append(table);$("resources").append(cpu);
  }
  root.append(panel);
 }
