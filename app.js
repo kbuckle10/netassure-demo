@@ -856,9 +856,9 @@ function renderSharedNetworkTopology(){
 function enterpriseAdapter(p){
  if(!["FICTIONAL_ENTERPRISE_TEST","ENTERPRISE_OPERATIONAL_PROJECTION"].includes(p.classification))throw Error("Unsupported projection");
  return {classification:p.classification,devices:p.devices.map(d=>({...d,
- ports:d.ports.map(x=>({...x,kind:"unknown",intent:null,assessmentReason:"Imported evidence; expected intent unavailable"})),
+ ports:d.ports.map(x=>({...x,kind:/^(?:Eth-Trunk|Port-channel|Bundle-Ether)\d+$/i.test(x.name)?"aggregate":/^(?:100GE|40GE|25GE|10GE|XGE|GE)\d+\/\d+\/\d+$/i.test(x.name)?"physical":"unknown",intent:null,assessmentReason:"Imported evidence; expected intent unavailable"})),
  neighbors:d.neighbors.map(n=>({protocol:"LLDP",role:"Observed",name:n.device||"Unnamed neighbor",local:n.interface,remote:n.port})),
- hardware:[],sensors:[],findings:[],unresolved:[],history:[],portHistory:{},errorHistory:[],protocolEvidence:[],managementEvidence:[],
+ hardware:d.hardware??[],sensors:d.sensors??[],aggregates:d.aggregates??[],topology:d.topology??null,findings:[],unresolved:[],history:[],portHistory:{},errorHistory:[],protocolEvidence:[],managementEvidence:[],
  interfaceCoverage:{observed:d.ports.filter(x=>["up","down"].includes(x.physical)).length,total:d.ports.length,assessed:d.ports.filter(x=>["NORMAL","WARNING","CRITICAL"].includes(x.health)).length,applicable:d.ports.length,missingIntent:d.ports.length}
  }))};
 }
@@ -899,6 +899,30 @@ function renderEnterpriseAlarms(){
  panel.replaceChildren(node("p",dataset.devices.filter(d=>!d.alarmsComplete).length+" NEs with incomplete alarm coverage; absence of evidence is not clearance.","muted"),t);
 }
 
+function renderCollectedRelationships(root,d){
+ const panel=node("div",undefined,"relationship-details");
+ panel.append(node("h3","Link aggregation · independent of LLDP"),node("p","Local membership and selection evidence; remote endpoint and forwarding are not inferred.","muted"));
+ for(const g of d.aggregates||[]){
+  const card=node("article",undefined,"relationship-detail");
+  card.append(node("strong",g.name),node("p","Mode: "+evidence(g.mode)+" · "+(g.selectedCapacityComplete?"Selected operational member capacity":"Partial or unknown selected capacity")+": "+rate(g.selectedKnownMbps),"muted"));
+  const members=node("div",undefined,"lacp-members");
+  for(const m of g.members||[]){
+   const tile=node("button",undefined,"member "+(m.selection==="Selected"?"NORMAL":"UNKNOWN"));tile.type="button";
+   tile.append(node("strong",m.port),node("span",m.selection||"Unknown"),node("small","Link "+evidence(m.physical)+" · "+rate(m.capacityMbps)));
+   tile.disabled=!d.ports.some(p=>p.name===m.port);tile.addEventListener("click",()=>openPort(m.port));members.append(tile);
+  }
+  card.append(members,node("p",g.memberInventoryComplete?"Member inventory complete":"Member inventory completeness not established","muted"));panel.append(card);
+ }
+ if(!d.aggregates?.length)panel.append(node("p","No aggregation evidence in this projection; configuration status unknown.","muted"));
+ if(d.cpuProcesses?.length){
+  const cpu=node("details");cpu.append(node("summary","CPU process measurements (not overall CPU)"));
+  const table=node("table",undefined,"alarm-table"),header=node("tr");
+  for(const x of ["Process","5 seconds %","1 minute %","Peak %"])header.append(node("th",x));table.append(header);
+  for(const c of d.cpuProcesses){const r=node("tr");for(const x of [c.process,reading(c.fiveSecondPercent),reading(c.oneMinutePercent),reading(c.peakPercent)])r.append(node("td",x));table.append(r)}cpu.append(table);panel.append(cpu);
+ }
+ root.append(panel);
+}
+
 function render(d){
  renderSharedNetworkTopology();
  clearEvidenceHighlight();
@@ -911,7 +935,7 @@ function render(d){
  const assessment=d.private?null:demoDeviceVerdict(d,comparison);
  const verdict=d.private?status(d.verdict):assessment.state;
  $("verdict").className="verdict-panel "+verdict;
- $("verdict").replaceChildren(node("div",verdict,"verdict-word"),node("div",d.model+" · "+d.name,"verdict-device"),node("p",d.private?"Saved capture · "+formatTime(d.collectedAt)+" · "+(activeMode==="enterprise"?"Assessment details not included.":d.unresolved.length+" unresolved mandatory assessments."):assessment.domains.filter(x=>x.state==="CRITICAL").length+" critical domains · "+assessment.domains.filter(x=>x.state==="WARNING").length+" warning domains · "+assessment.unknown+" unknown evidence records. Synthetic device assessment; service impact separate.","muted"));
+ $("verdict").replaceChildren(node("div",verdict,"verdict-word"),node("div",d.model+" · "+d.name,"verdict-device"),node("p",d.private?"Saved capture · "+formatTime(d.collectedAt)+" · "+(activeMode==="enterprise"?(Number.isInteger(d.unresolvedCount)?d.unresolvedCount+" unresolved mandatory assessments; details not included.":"Assessment details not included."):d.unresolved.length+" unresolved mandatory assessments."):assessment.domains.filter(x=>x.state==="CRITICAL").length+" critical domains · "+assessment.domains.filter(x=>x.state==="WARNING").length+" warning domains · "+assessment.unknown+" unknown evidence records. Synthetic device assessment; service impact separate.","muted"));
  if(!d.private){
   const original=$("verdict").querySelector(".verdict-word"),button=node("button",undefined,"verdict-word overview-verdict-link");
   button.type="button";button.id="overview-verdict-link";button.append(node("span",verdict),node("small","View supporting evidence ↗"));button.setAttribute("aria-label",verdict+" — view device assessment evidence");button.addEventListener("click",()=>showDeviceEvidence(assessment));original.replaceWith(button);
@@ -940,7 +964,7 @@ function render(d){
    metric("Service impact","Unknown · dependencies unverified"),
    metric("Redundancy",redundancy.map(item=>metricLabel(item.metric)+" "+status(item.state)).join(" · ")||"Unknown"),
    metric("Security findings","Not assessed by this capture"),
-   metric("Evidence completeness",activeMode==="enterprise"?"Not included in projection":d.unresolved.length+" mandatory assessments unresolved"));
+   metric("Evidence completeness",activeMode==="enterprise"?(Number.isInteger(d.unresolvedCount)?d.unresolvedCount+" mandatory assessments unresolved":"Not included in projection"):d.unresolved.length+" mandatory assessments unresolved"));
   $("verdict").append(domains);
  }
 
@@ -962,7 +986,7 @@ function render(d){
  function gauge(label,v){const state=d.private?"UNKNOWN":resourceHealth(v),el=node("div",undefined,"gauge "+state),svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" "+pct(v));for(const cls of ["gauge-track","gauge-value"]){const c=document.createElementNS(ns,"circle");for(const [k,val] of Object.entries({cx:50,cy:50,r:40,class:cls,fill:"none","stroke-width":9}))c.setAttribute(k,val);if(cls==="gauge-value"){c.setAttribute("pathLength","100");c.setAttribute("stroke-dasharray",Number.isFinite(v)?Math.max(0,Math.min(100,v))+" 100":"100 100");c.setAttribute("transform","rotate(-90 50 50)")}svg.append(c)}const t=document.createElementNS(ns,"text");t.setAttribute("x",50);t.setAttribute("y",55);t.setAttribute("text-anchor","middle");t.textContent=Number.isFinite(v)?pct(v):"?";svg.append(t);el.append(svg,node("strong",label),node("small",Number.isFinite(v)?state==="UNKNOWN"?"Threshold unverified":state+" · 80 / 95%":"Unavailable",state));return el}
  const gauges=node("div",undefined,"gauges");gauges.append(gauge("CPU",d.cpu),gauge("Memory",d.memory),gauge("Storage",d.storage??null));
  const fans=node("div",undefined,"hardware-grid"), power=node("div",undefined,"hardware-grid");
- for(const h of d.hardware){const card=node("div",undefined,"hardware-card "+status(h.state));const fan=/^Fan /i.test(h.name);if(!d.private&&demoPsu(h)){power.append(renderPsuCard(h));continue}if(fan&&h.running===true)card.className+=" running";if(fan){const svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 40 40");svg.setAttribute("class","fan-icon");svg.setAttribute("aria-hidden","true");for(const a of [0,90,180,270]){const p=document.createElementNS(ns,"path");p.setAttribute("d","M20 17 C7 13 12 1 19 5 Q26 9 20 17");p.setAttribute("transform","rotate("+a+" 20 20)");svg.append(p)}card.append(svg)}card.append(node("strong",h.name),node("span",status(h.state)),node("small",fan?(h.speedPercent==null?"Speed unavailable":h.speedPercent+"% speed"):(h.watts==null?"Power reading unavailable":h.watts+" W"),"muted"));(fan?fans:power).append(card)}
+ for(const h of d.hardware){const card=node("div",undefined,"hardware-card "+status(h.state));const fan=/^Fan /i.test(h.name);if(demoPsu(h)){power.append(renderPsuCard(h));continue}if(fan&&h.running===true)card.className+=" running";if(fan){const svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 40 40");svg.setAttribute("class","fan-icon");svg.setAttribute("aria-hidden","true");for(const a of [0,90,180,270]){const p=document.createElementNS(ns,"path");p.setAttribute("d","M20 17 C7 13 12 1 19 5 Q26 9 20 17");p.setAttribute("transform","rotate("+a+" 20 20)");svg.append(p)}card.append(svg)}card.append(node("strong",h.name),node("span",status(h.state)),node("small",fan?(h.speedPercent==null?"Speed unavailable":h.speedPercent+"% speed"):(h.watts==null?"Power reading unavailable":h.watts+" W"),"muted"));(fan?fans:power).append(card)}
  const thermal=node("div",undefined,"thermal");thermal.append(node("h3","Temperature sensors"));for(const t of d.sensors||[]){const state=d.private?status(t.health):resourceHealth(t.celsius,t.warning,t.critical),row=node("div",undefined,"thermal-row "+state),bar=node("meter");bar.min=0;bar.max=Math.max(t.critical,t.celsius);bar.value=t.celsius;bar.low=t.warning;bar.high=t.critical;bar.optimum=0;bar.title=(d.private?"Configured":"Illustrative")+" thresholds: warning "+t.warning+" °C; critical "+t.critical+" °C";row.append(node("strong",t.name+" · "+t.celsius+" °C"));if(Number.isFinite(t.critical)&&Number.isFinite(t.warning)&&t.celsius>=0&&t.critical>0)row.append(bar);row.append(node("small",state+" · warning "+reading(t.warning," °C")+" · critical "+reading(t.critical," °C")));thermal.append(row)}if(!d.sensors?.length)thermal.append(node("p","Temperature evidence unavailable.","UNKNOWN"));
  const cooling=node("div",undefined,"cooling");
  if(!d.private){power.classList.add("psu-grid");const p=demoPsuSummary(d.hardware);if(p.count){const total=node("div",undefined,"psu-total");total.append(metric(p.known===p.count?"Total reported PSU power":"Partial reported PSU power",p.total===null?"Unknown":Number(p.total.toFixed(2))+" W"),node("small",p.known+"/"+p.count+" PSU power readings · reported electrical values may not be incoming mains measurements.","muted"));power.prepend(total)}}
@@ -990,6 +1014,7 @@ function render(d){
  }else extra.append(node("p","SNMP evidence unavailable.","muted"));
  $("management").replaceChildren(extra);
  const paths=$("paths");paths.replaceChildren();
+ if(d.private)renderCollectedRelationships(paths,d);
  if(d.private&&d.documentedLinks?.length){
   const documented=node("div",undefined,"relationship-details");
   for(const link of d.documentedLinks){
