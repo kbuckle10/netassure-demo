@@ -1057,6 +1057,7 @@ function renderAlarms(device){
    }
    row.append(level,affected,node("td",alarm.message),since);
    if(device.private)row.append(node("td",alarm.persistence||"Unknown"));
+   [...row.children].forEach((cell,i)=>cell.dataset.label=["Device severity","Interface","Alarm","Since","Capture comparison"][i]);
    return row;
   }));
   table.hidden=!matched.length;
@@ -1547,11 +1548,15 @@ function initNavigation(){
  const nav=document.querySelector(".grouped-nav"),buttons=[...nav.querySelectorAll(".nav-category")],panels=[...nav.querySelectorAll(".nav-subgroup")];
  const entries=[...nav.querySelectorAll('a[href^="#"]')].map(link=>({link,section:document.getElementById(link.hash.slice(1)),group:panels.indexOf(link.closest(".nav-subgroup"))})).filter(x=>x.section);
  entries.sort((a,b)=>a.section.compareDocumentPosition(b.section)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
+ const toggle=$("mobile-nav-toggle"),mobileLabel=$("mobile-nav-label");
+ function mobileOpen(open){toggle.setAttribute("aria-expanded",String(open));nav.classList.toggle("mobile-open",open)}
+ toggle.addEventListener("click",()=>mobileOpen(toggle.getAttribute("aria-expanded")!=="true"));
+ nav.addEventListener("keydown",e=>{if(e.key==="Escape"){mobileOpen(false);toggle.focus()}});
  let selected=0;
  function select(i){selected=i;buttons.forEach((b,j)=>b.setAttribute("aria-expanded",String(i===j)));panels.forEach((p,j)=>p.hidden=i!==j)}
- function activate(entry,follow=false){for(const {link} of entries){if(link===entry.link)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current")}buttons.forEach((b,i)=>b.classList.toggle("nav-current",i===entry.group));if(follow)select(entry.group)}
+ function activate(entry,follow=false){for(const {link} of entries){if(link===entry.link)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current")}buttons.forEach((b,i)=>b.classList.toggle("nav-current",i===entry.group));if(follow)select(entry.group);mobileLabel.textContent=buttons[entry.group].textContent.trim().replace(/⌄$/,"").trim()+" · "+entry.link.textContent.trim()}
  buttons.forEach((b,i)=>b.addEventListener("click",()=>select(i)));
- for(const e of entries)e.link.addEventListener("click",()=>{activate(e,true);preference("navigation",e.link.hash)});
+ for(const e of entries)e.link.addEventListener("click",()=>{activate(e,true);mobileOpen(false);preference("navigation",e.link.hash)});
  function sync(){const top=window.innerWidth>820?(document.querySelector("aside")?.getBoundingClientRect().bottom||0)+24:24;const visible=entries.filter(e=>!e.section.hidden&&e.section.getClientRects().length);let current=visible[0];for(const e of visible)if(e.section.getBoundingClientRect().top<=top)current=e;if(current)activate(current)}
  function hash(){const e=entries.find(x=>x.link.hash===location.hash);if(e)activate(e,true);else sync()}
  let pending=false;window.addEventListener("scroll",()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;sync()})}},{passive:true});window.addEventListener("resize",sync);window.addEventListener("hashchange",hash);hash();
