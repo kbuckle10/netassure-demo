@@ -5,10 +5,10 @@ export function validateProjection(data){
  const num=v=>v===null||typeof v==="number"&&Number.isFinite(v);
  const list=(v,n)=>Array.isArray(v)&&v.length<=n;
  const fail=()=>{throw Error("Unsupported enterprise projection")};
- if(!exact(data,"schemaVersion,classification,devices")||![1,2,3].includes(data.schemaVersion)||!["ENTERPRISE_OPERATIONAL_PROJECTION","FICTIONAL_ENTERPRISE_TEST"].includes(data.classification)||!list(data.devices,64)||!data.devices.length)fail();
+ if(!exact(data,"schemaVersion,classification,devices")||![1,2,3,4].includes(data.schemaVersion)||!["ENTERPRISE_OPERATIONAL_PROJECTION","FICTIONAL_ENTERPRISE_TEST"].includes(data.classification)||!list(data.devices,64)||!data.devices.length)fail();
  const ids=new Set();
  for(const d of data.devices){
-  if(!exact(d,"id,name,model,collectedAt,verdict,cpu,memory,storage,alarmsComplete,ports,neighbors,alarms"+(data.schemaVersion>=2?",hardware,sensors,aggregates,topology,unresolvedCount,cpuProcesses"+(data.schemaVersion===3?",stpDomains,relationshipStatus":""):""))||!str(d.id,64)||!d.id||ids.has(d.id.toLowerCase())||!str(d.name)||!str(d.model)||!str(d.verdict,32)||!str(d.collectedAt,40)||!Number.isFinite(Date.parse(d.collectedAt))||!/(Z|[+-]\d\d:\d\d)$/.test(d.collectedAt)||![d.cpu,d.memory,d.storage].every(num)||typeof d.alarmsComplete!=="boolean"||!list(d.ports,1024)||!list(d.neighbors,2048)||!list(d.alarms,4096))fail();
+  if(!exact(d,"id,name,model,collectedAt,verdict,cpu,memory,storage,alarmsComplete,ports,neighbors,alarms"+(data.schemaVersion>=2?",hardware,sensors,aggregates,topology,unresolvedCount,cpuProcesses"+(data.schemaVersion>=3?",stpDomains,relationshipStatus"+(data.schemaVersion===4?",vlanInventory":""):""):""))||!str(d.id,64)||!d.id||ids.has(d.id.toLowerCase())||!str(d.name)||!str(d.model)||!str(d.verdict,32)||!str(d.collectedAt,40)||!Number.isFinite(Date.parse(d.collectedAt))||!/(Z|[+-]\d\d:\d\d)$/.test(d.collectedAt)||![d.cpu,d.memory,d.storage].every(num)||typeof d.alarmsComplete!=="boolean"||!list(d.ports,1024)||!list(d.neighbors,2048)||!list(d.alarms,4096))fail();
   if(data.schemaVersion>=2){
    const shape=(o,t,n=[],b=[])=>exact(o,[...t,...n,...b].join(","))&&t.every(k=>str(o[k]))&&n.every(k=>num(o[k]))&&b.every(k=>typeof o[k]==="boolean");
    if(!Number.isSafeInteger(d.unresolvedCount)||d.unresolvedCount<0||!list(d.hardware,256)||!list(d.sensors,256)||!list(d.aggregates,256)||!list(d.cpuProcesses,512))fail();
@@ -19,11 +19,18 @@ export function validateProjection(data){
     if(!exact(g,"name,mode,selectedKnownMbps,selectedCapacityComplete,memberInventoryComplete,members")||!str(g.name)||!g.name||!str(g.mode)||!num(g.selectedKnownMbps)||typeof g.selectedCapacityComplete!=="boolean"||typeof g.memberInventoryComplete!=="boolean"||!list(g.members,1024))fail();
     for(const m of g.members)if(!shape(m,["port","selection","physical"],["capacityMbps"],["configured"])||!m.port)fail();
    }
-   if(data.schemaVersion===3){
-    if(!list(d.stpDomains,256)||!shape(d.relationshipStatus,["stp","mlag","lldp","lacp"],["mlagGroupCount"]))fail();
+   if(data.schemaVersion>=3){
+    if(!list(d.stpDomains,256)||!shape(d.relationshipStatus,["stp","mlag","lldp","lacp",...(data.schemaVersion===4?["vlan"]:[])],["mlagGroupCount"]))fail();
     if(d.relationshipStatus.mlagGroupCount!==null&&(!Number.isSafeInteger(d.relationshipStatus.mlagGroupCount)||d.relationshipStatus.mlagGroupCount<0))fail();
     for(const r of d.stpDomains){
      if(!exact(r,"name,bridgeId,rootBridge,rootPort,tag,portCount,rootCost,enabled")||!r.name||!["name","bridgeId","rootBridge","rootPort"].every(k=>str(r[k]))||!["tag","portCount","rootCost"].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0)||![true,false,null].includes(r.enabled))fail();
+    }
+   }
+   if(data.schemaVersion===4){
+    if(!list(d.vlanInventory,8192))fail();
+    const count=v=>v===null||Number.isSafeInteger(v)&&v>=0&&v<=65535;
+    for(const r of d.vlanInventory){
+     if(!exact(r,"vlanId,name,activePorts,totalPorts,virtualRouter,stpReported,vrrpReported")||!Number.isSafeInteger(r.vlanId)||r.vlanId<1||r.vlanId>4094||!str(r.name)||!r.name||!str(r.virtualRouter)||!count(r.activePorts)||!count(r.totalPorts)||r.activePorts!==null&&r.totalPorts!==null&&r.activePorts>r.totalPorts||![true,false,null].includes(r.stpReported)||![true,false,null].includes(r.vrrpReported))fail();
     }
    }
    const t=d.topology;
