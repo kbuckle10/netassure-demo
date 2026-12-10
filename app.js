@@ -936,6 +936,25 @@ function renderCollectedRelationships(root,d){
  root.append(panel);
 }
 
+function renderProtocolCoverage(root,d){
+ const s=d.relationshipStatus;if(!s)return;
+ const panel=node("article",undefined,"finding");
+ panel.append(node("h3","Protocol evidence coverage"));
+ const labels={parsed:"Collected",valid_empty:"Collected · no entries",not_collected:"Not collected",missing:"Missing",collection_failed:"Collection failed",cli_error:"CLI error",incomplete:"Partial evidence",unparsed:"Unparsed",unknown:"Unknown",not_configured:"Not configured",reported_groups:"Groups reported · peer details unavailable"};
+ const values=node("div",undefined,"finding-values");
+ for(const [label,key] of [["LLDP","lldp"],["LACP","lacp"],["STP","stp"],["M-LAG","mlag"]])values.append(metric(label,labels[s[key]]||"Unknown"));
+ panel.append(values);
+ if(Number.isInteger(s.mlagGroupCount))panel.append(node("p","Reported M-LAG groups: "+s.mlagGroupCount,"muted"));
+ if(d.stpDomains?.length){
+  panel.append(node("h3","Spanning-tree domains · independent of LLDP"));
+  const table=node("table",undefined,"alarm-table"),header=node("tr");
+  for(const k of ["Domain","Tag","State","Ports","Bridge ID","Root bridge","Root port","Root cost"])header.append(node("th",k));table.append(header);
+  for(const r of d.stpDomains){const row=node("tr");for(const v of [r.name,r.tag,r.enabled===true?"Enabled":r.enabled===false?"Disabled":"Unknown",r.portCount,r.bridgeId,r.rootBridge,r.rootPort,r.rootCost])row.append(node("td",String(v??"Unknown")));table.append(row)}
+  const wrap=node("div",undefined,"ci-table-scroll");wrap.append(table);panel.append(wrap,node("p","Root bridge relationships are logical; the reported root port does not establish a directly connected remote device.","muted"));
+ }
+ root.append(panel);
+}
+
 function render(d){
  renderSharedNetworkTopology();
  clearEvidenceHighlight();
@@ -1027,6 +1046,7 @@ function render(d){
  }else extra.append(node("p","SNMP evidence unavailable.","muted"));
  $("management").replaceChildren(extra);
  const paths=$("paths");paths.replaceChildren();
+ if(d.private)renderProtocolCoverage(paths,d);
  if(d.private)renderCollectedRelationships(paths,d);
  if(d.private&&d.documentedLinks?.length){
   const documented=node("div",undefined,"relationship-details");
@@ -1080,7 +1100,7 @@ function render(d){
  }else if(d.private&&d.protocolEvidence?.length){
   for(const item of d.protocolEvidence)paths.append(metric(metricLabel(item.metric),evidence(item.observed),status(item.state)),node("p",item.source.join(", ")||"Source unavailable","muted"));
   paths.append(node("p","Observed states do not establish physical connectivity or peer identity.","muted"));
- }else if(d.private)paths.append(node("p","Redundancy evidence unavailable for this profile.","muted"));
+ }else if(d.private&&d.relationshipStatus?.mlag!=="not_configured")paths.append(node("p","Detailed redundancy evidence unavailable for this profile.","muted"));
  renderAlarms(d);
 }
 function renderAlarms(device){
