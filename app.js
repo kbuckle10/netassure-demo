@@ -854,7 +854,7 @@ function renderSharedNetworkTopology(){
 
 // Enterprise test mode reuses operational renderers, never synthetic assessment or history.
 function enterpriseAdapter(p){
- if(p.classification!=="FICTIONAL_ENTERPRISE_TEST")throw Error("Operational import disabled");
+ if(!["FICTIONAL_ENTERPRISE_TEST","ENTERPRISE_OPERATIONAL_PROJECTION"].includes(p.classification))throw Error("Unsupported projection");
  return {classification:p.classification,devices:p.devices.map(d=>({...d,
  ports:d.ports.map(x=>({...x,kind:"unknown",intent:null,assessmentReason:"Imported evidence; expected intent unavailable"})),
  neighbors:d.neighbors.map(n=>({protocol:"LLDP",role:"Observed",name:n.device||"Unnamed neighbor",local:n.interface,remote:n.port})),
@@ -867,13 +867,15 @@ function showEnterpriseMain(p){
  const adapted=enterpriseAdapter(p);
  ++modeEpoch;clearPrivateDashboard();activeMode="enterprise";dataset=adapted;
  $("device").replaceChildren(...dataset.devices.map(d=>{const o=node("option",d.name);o.value=d.id;return o}));
- $("source").textContent="Encrypted fictional Enterprise projection";
- $("status").textContent="Enterprise test data · temporary memory only";
+ const fictional=p.classification==="FICTIONAL_ENTERPRISE_TEST";
+ $("source").textContent=fictional?"Encrypted fictional Enterprise projection":"Encrypted Enterprise operational projection";
+ $("status").textContent="Enterprise imported data · temporary memory only";
+ $("clear-synthetic-history")?.setAttribute("hidden","");
  $("reset").textContent="Lock Enterprise / restore demo";$("reset").disabled=false;
  $("mode-controls").hidden=false;
  $("dashboard-mode").value="enterprise";
- modeBanner("Enterprise Test Mode","Fictional encrypted projection · no live collection","mode-private");
- document.querySelector("footer").textContent="NetAssure · Enterprise test · temporary imported evidence";
+ modeBanner(fictional?"Enterprise Test Mode":"Enterprise Offline Mode","Encrypted saved projection · no live collection","mode-private");
+ document.querySelector("footer").textContent="NetAssure · Enterprise offline · temporary imported evidence";
  $("collector-management").hidden=true;
  $("history").querySelector(".muted").textContent="Historical samples not included in projection v1.";
  render(dataset.devices[0]);
@@ -883,6 +885,7 @@ function clearEnterpriseMain(){
  clearPrivateDashboard();
  for(const id of ["health-checks-list","service-impact-list","asset-inventory-content","ci-relationships-content","asset-lifecycle-content","ci-impact-content","asset-finance-content"])$(id)?.replaceChildren();
  $("collector-management").hidden=false;
+ $("clear-synthetic-history")?.removeAttribute("hidden");
  activeMode="synthetic";void setMode("synthetic");
 }
 globalThis.NetAssureEnterpriseMain={show:showEnterpriseMain,clear:clearEnterpriseMain};
@@ -1173,7 +1176,7 @@ function inspect(p,button){
   const reason=metric("Assessment reason",evidence(p.assessmentReason));reason.classList.add("inspector-reason");
   grid.append(metric("Interface type",p.kind),metric("Expected intent",evidence(p.intent)),reason);
  }
- el.replaceChildren(heading,grid);if(activeMode!=="private"&&inspectedDevice){const c=browserHistoryEnabled?syntheticComparison(inspectedDevice,previousSyntheticDevice(inspectedDevice,browserSnapshots,browserSelection)):null;el.append(renderDemoTroubleshooting(inspectedDevice,p,c))}el.hidden=false;el.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();collapse()}};button.onkeydown=e=>{if(e.key==="Escape"&&selectedPort===button&&!el.hidden){e.preventDefault();collapse()}};
+ el.replaceChildren(heading,grid);if(activeMode==="synthetic"&&inspectedDevice){const c=browserHistoryEnabled?syntheticComparison(inspectedDevice,previousSyntheticDevice(inspectedDevice,browserSnapshots,browserSelection)):null;el.append(renderDemoTroubleshooting(inspectedDevice,p,c))}el.hidden=false;el.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();collapse()}};button.onkeydown=e=>{if(e.key==="Escape"&&selectedPort===button&&!el.hidden){e.preventDefault();collapse()}};
 }
 function preference(key,value){
  try{if(value===undefined)return localStorage.getItem("netassure-ui-"+key);localStorage.setItem("netassure-ui-"+key,value)}catch{}
@@ -1357,7 +1360,7 @@ async function restoreBrowserHistory(){
  catch{$("status").textContent="Browser history unavailable. Synthetic imports still work in memory."}
 }
 async function clearBrowserHistory(){
- if(importBusy||!confirm("Delete all saved synthetic snapshots in this browser?"))return;
+ if(activeMode!=="synthetic"||importBusy||!confirm("Delete all saved synthetic snapshots in this browser?"))return;
  importBusy=true;$("import").disabled=true;$("reset").disabled=true;
  try{await browserHistoryOperation("readwrite",(store,done)=>{store.clear();done(true)});browserSnapshots=[];browserSelection="";browserCaptureOptions();showBrowserCapture("");$("status").textContent="Browser synthetic history cleared."}
  catch{$("status").textContent="Unable to clear browser history."}
@@ -1577,7 +1580,8 @@ async function start(){
    local=response.ok&&(await response.json()).privateMode===true;
   }catch{}
  }
- $("mode-controls").hidden=!local;
+ $("mode-controls").hidden=false;
+ if(!local)$("dashboard-mode").querySelector('option[value="private"]')?.remove();
  if(local){
   const authorizeTab=()=>{
    const token=new URLSearchParams(location.hash.slice(1)).get("private");
@@ -1596,7 +1600,7 @@ async function start(){
  await setMode(privateToken?"private":"synthetic");
  if(browserHistoryEnabled&&demo){
   importBusy=true;$("import").disabled=true;$("reset").disabled=true;
-  const clear=node("button","Clear browser history");clear.type="button";clear.addEventListener("click",()=>void clearBrowserHistory());$("reset").after(clear);
+  const clear=node("button","Clear browser history");clear.id="clear-synthetic-history";clear.type="button";clear.addEventListener("click",()=>void clearBrowserHistory());$("reset").after(clear);
   try{await restoreBrowserHistory()}finally{importBusy=false;$("import").disabled=false;$("reset").disabled=false}
   modeBanner("Synthetic Demo Mode","Fictional data only · imports stay in this browser · never import production captures.");
  }
