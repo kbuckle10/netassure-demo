@@ -10,6 +10,7 @@ const file=node("input");file.type="file";file.accept=".json,application/json";f
 const pass=node("input");pass.type="password";pass.autocomplete="off";pass.maxLength=256;pass.setAttribute("aria-label","Offline encryption passphrase");
 const status=node("p","Locked · fictional encrypted test files only","muted");status.setAttribute("role","status");
 const content=node("div"),drop=node("div",undefined,"enterprise-drop");
+const fileLabel=node("label","Encrypted JSON file"),passLabel=node("label","Offline encryption passphrase");fileLabel.append(file);passLabel.append(pass);
 const unlock=button("Decrypt and view test file",()=>void load(file.files?.[0]));
 function lock(reason="Locked"){
  generation++;data=null;opened=last=0;busy=false;file.value="";pass.value="";content.replaceChildren();status.textContent=reason;unlock.disabled=false;
@@ -22,7 +23,7 @@ setInterval(check,1000);window.addEventListener("focus",check);document.addEvent
 window.addEventListener("pagehide",()=>lock());window.addEventListener("pageshow",e=>{if(e.persisted)lock("Session locked after browser restoration")});
 function table(headers,rows){
  const t=node("table",undefined,"alarm-table"),head=node("thead"),tr=node("tr");for(const h of headers)tr.append(node("th",h));head.append(tr);t.append(head);
- const body=node("tbody");for(const cells of rows){const row=node("tr");for(const v of cells){const td=node("td");if(v instanceof Node)td.append(v);else td.textContent=String(v??"Unknown");row.append(td)}body.append(row)}t.append(body);const wrap=node("div",undefined,"ci-table-scroll");wrap.append(t);return wrap;
+ const body=node("tbody");for(const cells of rows){const row=node("tr");for(const v of cells){const td=node("td");if(v instanceof Node)td.append(v);else {td.textContent=String(v??"Unknown");const state=String(v??"unknown").toLowerCase();if(["up","normal","down","critical","major","warning","unknown"].includes(state))td.classList.add("enterprise-state-"+state)}row.append(td)}body.append(row)}t.append(body);const wrap=node("div",undefined,"ci-table-scroll");wrap.append(t);return wrap;
 }
 function render(){
  check();if(!data)return;
@@ -44,7 +45,7 @@ function render(){
 }
 async function load(selected){
  if(busy)return;
- const secret=pass.value;lock();if(!selected||selected.size>MAX_FILE||!secret){status.textContent="Choose a bounded encrypted JSON file and enter the passphrase";return}
+ let secret=pass.value;lock();if(!selected||selected.size>MAX_FILE||!secret){status.textContent="Choose a bounded encrypted JSON file and enter the passphrase";return}
  const epoch=generation;busy=true;unlock.disabled=true;status.textContent="Decrypting test envelope…";
  let bytes;
  try{
@@ -54,8 +55,8 @@ async function load(selected){
   if(candidate.classification!=="FICTIONAL_ENTERPRISE_TEST")throw Error("Operational imports are not enabled");
   data=candidate;opened=last=Date.now();render();status.textContent="Fictional test unlocked · 15 min idle / 60 min maximum";
  }catch{if(epoch===generation)lock("Import rejected · invalid envelope, passphrase, schema or operational classification")}
- finally{bytes?.fill(0);if(epoch===generation){busy=false;unlock.disabled=false}}
+ finally{secret="";bytes?.fill(0);if(epoch===generation){busy=false;unlock.disabled=false}}
 }
-drop.append(node("p","Select encrypted fictional test JSON or drop it here."),file,pass,unlock);
+drop.append(node("p","Select encrypted fictional test JSON or drop it here."),fileLabel,passLabel,unlock);
 drop.addEventListener("dragover",e=>{e.preventDefault()});drop.addEventListener("drop",e=>{e.preventDefault();if(e.dataTransfer.files.length===1)void load(e.dataTransfer.files[0])});
 root.append(node("p","Test workspace only. Do not import operational data. This static page has no server-side access-key verifier.","muted"),drop,button("Lock and clear",()=>lock()),status,content);
