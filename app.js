@@ -1,4 +1,21 @@
 
+const assetMetadata=new Map();
+const ciImpactLabels={"":"Unknown / Not classified","1":"1 — Extensive / Widespread","2":"2 — Significant / Large","3":"3 — Moderate / Limited","4":"4 — Minor / Localized"};
+const lifecycleStates=["","Ordered","Received","Being Assembled","Deployed","In Repair","Down","End of Life","Transferred","In Inventory","On Loan","Disposed","Reserved","Return to Vendor","Retired"];
+function assetMeta(d){const k=JSON.stringify([d.id,d.name,d.model]);if(!assetMetadata.has(k))assetMetadata.set(k,{impact:"",lifecycle:"",description:"",systemRole:"",environment:"",purchaseDate:"",receivedDate:"",installationDate:"",availableDate:"",returnDate:"",disposalDate:"",warrantyEnd:"",supportEnd:""});return assetMetadata.get(k)}
+function ciImpactLabel(d){return ciImpactLabels[assetMeta(d).impact]||ciImpactLabels[""]}
+function renderAssetMetadata(d,verdict){
+ const v=assetMeta(d),ci=$("ci-impact-content"),life=$("asset-lifecycle-content");
+ function field(parent,label,k,options,type="text"){const wrap=node("label",label),el=node(options?"select":"input");if(options){for(const [value,label] of options){const o=node("option",label);o.value=value;el.append(o)}}else{el.type=type;el.maxLength=160}el.value=v[k];el.addEventListener("change",()=>{v[k]=el.value;updateSummary()});wrap.append(el);parent.append(wrap)}
+ const ciFields=node("div",undefined,"asset-finance-grid"),lifeFields=node("div",undefined,"asset-finance-grid"),summary=node("div",undefined,"finding-values");
+ function updateSummary(){summary.replaceChildren(metric("Configured CI impact",ciImpactLabel(d),v.impact?undefined:"UNKNOWN"),metric("Observed health",verdict,verdict),metric("Asset lifecycle",v.lifecycle||"Unknown",v.lifecycle?undefined:"UNKNOWN"),metric("Actual service impact","Unverified","UNKNOWN"));for(const el of document.querySelectorAll("[data-ci-impact]")){if(el.dataset.ciImpact===d.id)el.textContent=ciImpactLabel(d)}for(const el of document.querySelectorAll("[data-asset-lifecycle]")){if(el.dataset.assetLifecycle===d.id)el.textContent=v.lifecycle||"Unknown"}}
+ field(ciFields,"CI Impact","impact",Object.entries(ciImpactLabels));field(ciFields,"CI Description","description");field(ciFields,"System role","systemRole");field(ciFields,"System environment","environment");
+ field(lifeFields,"Lifecycle status","lifecycle",lifecycleStates.map(x=>[x,x||"Unknown / Not recorded"]));
+ for(const [label,key] of [["Purchase date","purchaseDate"],["Received date","receivedDate"],["Installation date","installationDate"],["Available date","availableDate"],["Return date","returnDate"],["Disposal date","disposalDate"],["Warranty expiry","warrantyEnd"],["Support expiry","supportEnd"]])field(lifeFields,label,key,null,"date");
+ ci.replaceChildren(node("p",d.name+" · "+d.model),summary,ciFields,node("p","Configured impact describes potential business impact. It does not change the technical verdict or determine incident priority. Fictional session-only inputs.","muted"));
+ life.replaceChildren(node("p",d.name+" · "+d.model),lifeFields,metric("Last scan (discovery evidence)",syntheticStamp(d)||"Unknown",syntheticStamp(d)?undefined:"UNKNOWN"),node("p","Lifecycle status and dates are asset records, not inferred from network health. Fictional session-only inputs; no CMDB writes.","muted"));updateSummary();
+}
+
 function ciRelationships(devices,d){
  const rows=d.ports.map(p=>({kind:"Component",local:p.name,remoteDevice:d.name,remotePort:p.name,state:"Inventory observed",source:"Local interface inventory"}));
  for(const n of d.neighbors||[]){
@@ -20,8 +37,8 @@ function ciDrift(d,previous){
 function renderAssetInventory(d){
  const root=$("asset-inventory-content"),rel=$("ci-relationships-content"),devices=dataset?.devices||[d],rows=ciRelationships(devices,d),neighbors=rows.filter(r=>r.kind==="Connected to");
  const kpis=node("div",undefined,"finding-values");kpis.append(metric("Collected device CIs",devices.length),metric("Local interface CIs",d.ports.length),metric("LLDP observations",neighbors.length),metric("Reciprocal observations",neighbors.filter(r=>r.state==="Reciprocal evidence").length));
- const table=node("table",undefined,"ci-table"),head=node("tr");for(const label of ["CI name","Model","Class","Interfaces","Source"])head.append(node("th",label));table.append(head);
- for(const dev of devices){const row=node("tr"),cell=node("td"),button=node("button",dev.name);button.type="button";button.addEventListener("click",()=>{$("device").value=dev.id;render(dev);focusEvidence($("asset-inventory"))});cell.append(button);row.append(cell,node("td",dev.model),node("td","Computer System (proposed)"),node("td",dev.ports.length),node("td","Synthetic snapshot"));table.append(row)}
+ const table=node("table",undefined,"ci-table"),head=node("tr");for(const label of ["CI name","Model","Class","Interfaces","CI impact","Lifecycle","Source"])head.append(node("th",label));table.append(head);
+ for(const dev of devices){const row=node("tr"),cell=node("td"),button=node("button",dev.name);button.type="button";button.addEventListener("click",()=>{$("device").value=dev.id;render(dev);focusEvidence($("asset-inventory"))});cell.append(button);const impact=node("td",ciImpactLabel(dev)),lifecycle=node("td",assetMeta(dev).lifecycle||"Unknown");impact.dataset.ciImpact=dev.id;lifecycle.dataset.assetLifecycle=dev.id;row.append(cell,node("td",dev.model),node("td","Computer System (proposed)"),node("td",dev.ports.length),impact,lifecycle,node("td","Synthetic snapshot"));table.append(row)}
  const scroll=node("div",undefined,"ci-table-scroll");scroll.append(table);
  root.replaceChildren(kpis,scroll,node("p","CI identity: dataset device ID + name + model. Serial number, owner, site and finance-system identifiers require separate verified records.","muted"));
  const tools=node("div",undefined,"ci-controls"),filter=node("select"),search=node("input"),kind=node("label","Relationship "),query=node("label","Search ");
@@ -876,6 +893,8 @@ function render(d){
  if(!d.private)renderAssetFinance(d);
  $("asset-inventory").hidden=d.private;$("ci-relationships").hidden=d.private;
  if(!d.private)renderAssetInventory(d);
+ $("ci-impact").hidden=d.private;$("asset-lifecycle").hidden=d.private;
+ if(!d.private)renderAssetMetadata(d,verdict);
  renderPorts(d);
  const ns="http://www.w3.org/2000/svg";
  function gauge(label,v){const state=d.private?"UNKNOWN":resourceHealth(v),el=node("div",undefined,"gauge "+state),svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" "+pct(v));for(const cls of ["gauge-track","gauge-value"]){const c=document.createElementNS(ns,"circle");for(const [k,val] of Object.entries({cx:50,cy:50,r:40,class:cls,fill:"none","stroke-width":9}))c.setAttribute(k,val);if(cls==="gauge-value"){c.setAttribute("pathLength","100");c.setAttribute("stroke-dasharray",Number.isFinite(v)?Math.max(0,Math.min(100,v))+" 100":"100 100");c.setAttribute("transform","rotate(-90 50 50)")}svg.append(c)}const t=document.createElementNS(ns,"text");t.setAttribute("x",50);t.setAttribute("y",55);t.setAttribute("text-anchor","middle");t.textContent=Number.isFinite(v)?pct(v):"?";svg.append(t);el.append(svg,node("strong",label),node("small",Number.isFinite(v)?state==="UNKNOWN"?"Threshold unverified":state+" · 80 / 95%":"Unavailable",state));return el}
