@@ -851,11 +851,56 @@ function renderSharedNetworkTopology(){
  NetAssureTopology.render(root,devices,id=>{const d=dataset?.devices.find(x=>x.id===id);if(d){$("device").value=id;render(d)}});
 }
 
+
+// Enterprise test mode reuses operational renderers, never synthetic assessment or history.
+function enterpriseAdapter(p){
+ if(p.classification!=="FICTIONAL_ENTERPRISE_TEST")throw Error("Operational import disabled");
+ return {classification:p.classification,devices:p.devices.map(d=>({...d,
+ ports:d.ports.map(x=>({...x,kind:"unknown",intent:null,assessmentReason:"Imported evidence; expected intent unavailable"})),
+ neighbors:d.neighbors.map(n=>({protocol:"LLDP",role:"Observed",name:n.device||"Unnamed neighbor",local:n.interface,remote:n.port})),
+ hardware:[],sensors:[],findings:[],unresolved:[],history:[],portHistory:{},errorHistory:[],protocolEvidence:[],managementEvidence:[],
+ interfaceCoverage:{observed:d.ports.filter(x=>["up","down"].includes(x.physical)).length,total:d.ports.length,assessed:d.ports.filter(x=>["NORMAL","WARNING","CRITICAL"].includes(x.health)).length,applicable:d.ports.length,missingIntent:d.ports.length}
+ }))};
+}
+function showEnterpriseMain(p){
+ if(importBusy||activeMode==="private")throw Error("Finish current operation first");
+ const adapted=enterpriseAdapter(p);
+ ++modeEpoch;clearPrivateDashboard();activeMode="enterprise";dataset=adapted;
+ $("device").replaceChildren(...dataset.devices.map(d=>{const o=node("option",d.name);o.value=d.id;return o}));
+ $("source").textContent="Encrypted fictional Enterprise projection";
+ $("status").textContent="Enterprise test data · temporary memory only";
+ $("reset").textContent="Lock Enterprise / restore demo";$("reset").disabled=false;
+ $("mode-controls").hidden=false;
+ $("dashboard-mode").value="enterprise";
+ modeBanner("Enterprise Test Mode","Fictional encrypted projection · no live collection","mode-private");
+ document.querySelector("footer").textContent="NetAssure · Enterprise test · temporary imported evidence";
+ $("collector-management").hidden=true;
+ $("history").querySelector(".muted").textContent="Historical samples not included in projection v1.";
+ render(dataset.devices[0]);
+}
+function clearEnterpriseMain(){
+ if(activeMode!=="enterprise")return;
+ clearPrivateDashboard();
+ for(const id of ["health-checks-list","service-impact-list","asset-inventory-content","ci-relationships-content","asset-lifecycle-content","ci-impact-content","asset-finance-content"])$(id)?.replaceChildren();
+ $("collector-management").hidden=false;
+ activeMode="synthetic";void setMode("synthetic");
+}
+globalThis.NetAssureEnterpriseMain={show:showEnterpriseMain,clear:clearEnterpriseMain};
+function renderEnterpriseAlarms(){
+ const panel=$("events"),all=dataset.devices.flatMap(d=>d.alarms.map(a=>({...a,id:d.id})));
+ const rank=s=>({CRITICAL:0,MAJOR:1,MINOR:2,WARNING:3})[s]??4;
+ const t=node("table",undefined,"alarm-table"),head=node("tr");
+ for(const k of ["NE","Severity","Interfaces","Alarm"])head.append(node("th",k));t.append(head);
+ for(const a of all.sort((a,b)=>rank(a.severity)-rank(b.severity))){const r=node("tr"),c=node("td"),btn=node("button",a.id);btn.type="button";btn.addEventListener("click",()=>{if(activeMode!=="enterprise")return;const d=dataset.devices.find(x=>x.id===a.id);$("device").value=d.id;render(d)});c.append(btn);r.append(c,node("td",a.severity,"severity "+a.severity),node("td",a.interfaces.join(", ")),node("td",a.message));t.append(r)}
+ $("alarms").querySelector("h2").textContent="Consolidated alarms · All NEs";
+ panel.replaceChildren(node("p",dataset.devices.filter(d=>!d.alarmsComplete).length+" NEs with incomplete alarm coverage; absence of evidence is not clearance.","muted"),t);
+}
+
 function render(d){
  renderSharedNetworkTopology();
  clearEvidenceHighlight();
+ d={...d,private:activeMode==="enterprise"||(activeMode==="private"&&privateAuthorized)};
  inspectedDevice=d;
- d={...d,private:activeMode==="private"&&privateAuthorized};
  trafficChart(d);
  selectedPort=null;$("inspector").hidden=true;$("inspector").replaceChildren();
  const counts=Object.fromEntries(healths.map(s=>[s,d.ports.filter(p=>status(p.health)===s).length]));
@@ -863,7 +908,7 @@ function render(d){
  const assessment=d.private?null:demoDeviceVerdict(d,comparison);
  const verdict=d.private?status(d.verdict):assessment.state;
  $("verdict").className="verdict-panel "+verdict;
- $("verdict").replaceChildren(node("div",verdict,"verdict-word"),node("div",d.model+" · "+d.name,"verdict-device"),node("p",d.private?"Saved capture · "+formatTime(d.collectedAt)+" · "+d.unresolved.length+" unresolved mandatory assessments.":assessment.domains.filter(x=>x.state==="CRITICAL").length+" critical domains · "+assessment.domains.filter(x=>x.state==="WARNING").length+" warning domains · "+assessment.unknown+" unknown evidence records. Synthetic device assessment; service impact separate.","muted"));
+ $("verdict").replaceChildren(node("div",verdict,"verdict-word"),node("div",d.model+" · "+d.name,"verdict-device"),node("p",d.private?"Saved capture · "+formatTime(d.collectedAt)+" · "+(activeMode==="enterprise"?"Assessment details not included.":d.unresolved.length+" unresolved mandatory assessments."):assessment.domains.filter(x=>x.state==="CRITICAL").length+" critical domains · "+assessment.domains.filter(x=>x.state==="WARNING").length+" warning domains · "+assessment.unknown+" unknown evidence records. Synthetic device assessment; service impact separate.","muted"));
  if(!d.private){
   const original=$("verdict").querySelector(".verdict-word"),button=node("button",undefined,"verdict-word overview-verdict-link");
   button.type="button";button.id="overview-verdict-link";button.append(node("span",verdict),node("small","View supporting evidence ↗"));button.setAttribute("aria-label",verdict+" — view device assessment evidence");button.addEventListener("click",()=>showDeviceEvidence(assessment));original.replaceWith(button);
@@ -876,7 +921,7 @@ function render(d){
    metric("Warning interfaces",counts.WARNING,"WARNING"),
    metric("Observed state coverage",percent(coverage.observed,coverage.total)),
    metric("Health assessment coverage",percent(coverage.assessed,coverage.applicable)),
-   metric("Observed active alarms",d.alarms.length));
+   metric("Observed active alarms",d.alarmsComplete===false?d.alarms.length+" · Incomplete":d.alarms.length));
   $("kpis").append(node("p",coverage.missingIntent+" observed interfaces lack configured intent. "+
    "Known link states do not establish interface health.","coverage-note"));
  }else $("kpis").replaceChildren(overviewMetric("Critical ports",counts.CRITICAL,"CRITICAL",()=>showOverviewEvidence(d,"CRITICAL")),overviewMetric("Warning ports",counts.WARNING,"WARNING",()=>showOverviewEvidence(d,"WARNING")),
@@ -892,7 +937,7 @@ function render(d){
    metric("Service impact","Unknown · dependencies unverified"),
    metric("Redundancy",redundancy.map(item=>metricLabel(item.metric)+" "+status(item.state)).join(" · ")||"Unknown"),
    metric("Security findings","Not assessed by this capture"),
-   metric("Evidence completeness",d.unresolved.length+" mandatory assessments unresolved"));
+   metric("Evidence completeness",activeMode==="enterprise"?"Not included in projection":d.unresolved.length+" mandatory assessments unresolved"));
   $("verdict").append(domains);
  }
 
@@ -998,6 +1043,7 @@ function render(d){
  renderAlarms(d);
 }
 function renderAlarms(device){
+ if(activeMode==="enterprise"){renderEnterpriseAlarms();return}
  const panel=$("events"),alarms=device.alarms;
  const sectionHeading=$("alarms")?.querySelector("h2");
  if(sectionHeading)sectionHeading.textContent=device.private?"Device alarms":"Active demo alarms";
@@ -1430,6 +1476,8 @@ async function refreshPrivate(){
  }
 }
 async function setMode(mode){
+ if(activeMode==="enterprise"){window.dispatchEvent(new Event("netassure-enterprise-lock"));if(activeMode==="enterprise")clearEnterpriseMain();return}
+ if(mode==="enterprise"){$("dashboard-mode").value=activeMode;document.getElementById("enterprise-test").scrollIntoView();return}
  if(importBusy){$("dashboard-mode").value=activeMode;return}
  const epoch=++modeEpoch;
  activeMode=mode;
