@@ -10,8 +10,9 @@ function graph(devices){
    const candidates=n.device?devices.filter(x=>norm(x.name)===norm(n.device)||norm(x.id)===norm(n.device)):[];
    const peer=candidates.length===1&&candidates[0].id!==d.id?candidates[0]:null;
    // Consolidate repeated chassis IDs, never merge ambiguous names alone.
-   const chassis=norm(n.chassis);
-   const compatible=chassis&&(d.neighbors||[]).filter(r=>norm(r.chassis)===chassis);
+   const completeChassis=r=>r.truncated===true||/[>…]|\.\.\./.test(norm(r.chassis))?"":norm(r.chassis);
+   const chassis=completeChassis(n);
+   const compatible=chassis&&(d.neighbors||[]).filter(r=>completeChassis(r)===chassis);
    const names=compatible?new Set(compatible.map(r=>norm(r.device)).filter(Boolean)):new Set();
    const identity=chassis&&names.size<=1?["chassis",chassis]:["observation",i];
    const id=peer?peer.id:"discovered:"+JSON.stringify([d.id,...identity]);
