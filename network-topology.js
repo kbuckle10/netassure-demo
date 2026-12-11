@@ -9,8 +9,13 @@ function graph(devices){
   for(const [i,n] of (d.neighbors||[]).entries()){
    const candidates=n.device?devices.filter(x=>norm(x.name)===norm(n.device)||norm(x.id)===norm(n.device)):[];
    const peer=candidates.length===1&&candidates[0].id!==d.id?candidates[0]:null;
-   const id=peer?peer.id:"discovered:"+JSON.stringify([d.id,i]);
-   if(!nodes.has(id))nodes.set(id,{id,label:n.device||"Unnamed neighbor",captured:false});
+   // Consolidate repeated chassis IDs, never merge ambiguous names alone.
+   const chassis=norm(n.chassis);
+   const compatible=chassis&&(d.neighbors||[]).filter(r=>norm(r.chassis)===chassis);
+   const names=compatible?new Set(compatible.map(r=>norm(r.device)).filter(Boolean)):new Set();
+   const identity=chassis&&names.size<=1?["chassis",chassis]:["observation",i];
+   const id=peer?peer.id:"discovered:"+JSON.stringify([d.id,...identity]);
+   if(!nodes.has(id))nodes.set(id,{id,label:n.device||"Unnamed neighbor",captured:false});else if(!peer&&nodes.get(id).label==="Unnamed neighbor"&&n.device)nodes.get(id).label=n.device;
    const reverse=peer?(peer.neighbors||[]).filter(r=>r.device&&(norm(r.device)===norm(d.name)||norm(r.device)===norm(d.id))&&r.interface===n.port&&r.port===n.interface):[];
    const forward=(d.neighbors||[]).filter(r=>norm(r.device)===norm(n.device)&&r.interface===n.interface&&r.port===n.port);
    const uniqueSource=devices.filter(x=>norm(x.name)===norm(d.name)||norm(x.id)===norm(d.name)).length===1;
@@ -45,6 +50,7 @@ function render(root,devices,openDevice){
  const detail=el("div","Select a node or link to inspect evidence.","finding");
  const tools=el("div",undefined,"topology-tools"),filter=el("select"),zoom=el("input");zoom.type="range";zoom.min="70";zoom.max="160";zoom.value="100";zoom.setAttribute("aria-label","Topology zoom");
  for(const [v,t] of [["all","All relationships"],["LLDP","Physical · LLDP"],["LACP","LACP"],["M-LAG","M-LAG"],["VLAN","VLAN"],["STP","STP"],["VRRP","VRRP"],["OSPF","OSPF"],["BGP","BGP"],["captured","Collected devices only"],["reciprocal","Reciprocal LLDP only"]]){const o=el("option",t);o.value=v;filter.append(o)}
+ filter.value="LLDP";
  filter.setAttribute("aria-label","Topology relationship filter");tools.append(filter,el("span","Zoom"),zoom);
  const viewport=el("div",undefined,"topology-viewport"),ns="http://www.w3.org/2000/svg";
  const svg=document.createElementNS(ns,"svg");svg.setAttribute("role","img");svg.setAttribute("aria-label","Network topology graph");viewport.append(svg);
@@ -61,7 +67,7 @@ function render(root,devices,openDevice){
   function inspect(e){detail.replaceChildren(el("strong",e.from+" · "+(e.local||"?")+" → "+(model.nodes.find(n=>n.id===e.to)?.label||e.to)+" · "+(e.remote||"?")),el("p",e.protocol+" · "+e.state),el("p","Capture: "+(e.capture||"Unknown")+" · Peer: "+(e.peerCapture||"Unknown"),"muted"));detail.classList.add("topology-selected")}
   const pairCounts=new Map();
   for(const e of edges.filter(e=>ids.has(e.from)&&ids.has(e.to))){const a=positions.get(e.from),b=positions.get(e.to),key=[e.from,e.to].sort().join("|"),n=pairCounts.get(key)||0;pairCounts.set(key,n+1);const offset=n%2===0?12+n*5:-12-n*5;const path=shape("path",{d:"M"+a[0]+" "+a[1]+" Q"+((a[0]+b[0])/2+offset)+" "+((a[1]+b[1])/2+offset)+" "+b[0]+" "+b[1],class:"topology-edge "+(e.reciprocal?"reciprocal":"unresolved"),"stroke-dasharray":e.protocol==="LLDP"?"none":"5 4",fill:"none"});path.addEventListener("click",()=>inspect(e))}
-  for(const n of nodes){const [x,y]=positions.get(n.id);const box=shape("rect",{x:x-90,y:y-21,width:180,height:42,rx:6,class:"topology-node "+(n.captured?"captured":"discovered")});const label=shape("text",{x,y:y+4,"text-anchor":"middle",class:"topology-label"},n.label.length>24?n.label.slice(0,23)+"…":n.label);for(const t of [box,label])t.addEventListener("click",()=>{detail.replaceChildren(el("strong",n.label),el("p",n.captured?"Collected NE":n.logical?n.protocol+" logical evidence; not a physical device":"Discovered endpoint; not independently collected"));if(n.captured){const b=el("button","Open device");b.type="button";b.addEventListener("click",()=>openDevice(n.id));detail.append(b)}detail.classList.add("topology-selected")})}
+  for(const n of nodes){const [x,y]=positions.get(n.id);const box=shape("rect",{x:x-90,y:y-21,width:180,height:42,rx:6,class:"topology-node "+(n.captured?"captured":n.logical?"logical":"discovered")});const label=shape("text",{x,y:y+4,"text-anchor":"middle",class:"topology-label"},n.label.length>24?n.label.slice(0,23)+"…":n.label);for(const t of [box,label])t.addEventListener("click",()=>{detail.replaceChildren(el("strong",n.label),el("p",n.captured?"Collected NE":n.logical?n.protocol+" logical evidence; not a physical device":"Discovered endpoint; not independently collected"));if(n.captured){const b=el("button","Open device");b.type="button";b.addEventListener("click",()=>openDevice(n.id));detail.append(b)}detail.classList.add("topology-selected")})}
   table.replaceChildren(...edges.slice(0,200).map(e=>{const b=el("button",e.from+" "+(e.local||"?")+" ↔ "+(model.nodes.find(n=>n.id===e.to)?.label||e.to)+" "+(e.remote||"?")+" · "+e.protocol+" · "+e.state);b.type="button";b.addEventListener("click",()=>inspect(e));return b}));
   if(model.nodes.length>100||edges.length>200)table.append(el("p","Display bounded to 100 nodes and 200 relationship controls; use filters.","muted"));
  }
