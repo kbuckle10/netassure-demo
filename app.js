@@ -936,6 +936,29 @@ function renderCollectedRelationships(root,d){
  root.append(panel);
 }
 
+function renderVrrpTopology(root,devices,selectedId){
+ const panel=node("article",undefined,"finding");
+ panel.append(osiHeading("h3","VRRP logical gateway relationships",[3]),node("p","Candidate matches use VRID and virtual IP. Network context is not independently verified; matching groups may belong to separate routing domains. No physical link is inferred.","muted"));
+ const local=devices.find(d=>d.id===selectedId);
+ if(!local){panel.append(node("p","No captured redundancy evidence available.","muted"));root.append(panel);return}
+ const groups=local.vrrpGroups||[];
+ for(const g of groups){
+  const card=node("div",undefined,"relationship-detail"),graph=node("div",undefined,"lldp-graph"),hub=node("div","VRID "+g.vrid+" · "+(g.virtualIp||"VIP unknown"),"lldp-hub"),bank=node("div",undefined,"lldp-bank");
+  const candidates=g.virtualIp?devices.filter(d=>d.id!==local.id).flatMap(d=>(d.vrrpGroups||[]).filter(p=>p.vrid===g.vrid&&p.virtualIp===g.virtualIp).map(p=>({d,p}))):[];
+  const fresh=candidates.filter(({d})=>{const delta=Math.abs(Date.parse(d.collectedAt)-Date.parse(local.collectedAt));return Number.isFinite(delta)&&delta<=300000});
+  const tile=(d,p,label)=>{const el=node("div",undefined,"lldp-tile");el.append(node("strong",d.name||d.id),node("small",(p.scope||"Unknown scope")+" · "+(p.state||"Unknown")+" · Priority "+(p.priority??"Unknown")),node("small",label));return el};
+  bank.append(tile(local,g,"Selected device · "+(local.collectedAt||"Unknown capture time")));
+  for(const {d,p} of candidates.slice(0,32))bank.append(tile(d,p,(fresh.some(x=>x.d===d&&x.p===p)?"Candidate · comparable capture window":"Candidate · capture window differs")+" · "+(d.collectedAt||"Unknown")));
+  graph.append(hub,bank);card.append(graph);
+  const masters=(g.state==="master"?1:0)+fresh.filter(x=>x.p.state==="master").length;
+  card.append(node("p",masters>1?"Multiple master observations among candidate groups; verify routing domain and capture timing before diagnosing a conflict.":fresh.length?"Candidate redundancy roles observed; shared network and failover remain unverified.":"No contemporaneous peer candidate; redundancy remains unverified.","muted"));
+  if(candidates.length>32)card.append(node("p","Showing first 32 peer observations.","muted"));
+  panel.append(card);
+ }
+ if(!groups.length)panel.append(node("p","No VRRP group evidence in this capture.","muted"));
+ root.append(panel);
+}
+
 function renderVrrpGroups(root,d){
  const panel=node("article",undefined,"finding");
  panel.append(osiHeading("h3","Observed VRRP groups",[3]),node("p","Logical gateway redundancy only. A virtual IP or reported master address does not establish a physical neighbor.","muted"));
@@ -1081,7 +1104,7 @@ function render(d){
  $("management").replaceChildren(extra);
  const paths=$("paths");paths.replaceChildren();
  if(d.private)renderProtocolCoverage(paths,d);
- if(activeMode==="enterprise"){renderVlanInventory(paths,d);renderVrrpGroups(paths,d);}
+ if(activeMode==="enterprise"){renderVlanInventory(paths,d);renderVrrpGroups(paths,d);renderVrrpTopology(paths,dataset.devices,d.id);}
  if(d.private)renderCollectedRelationships(paths,d);
  if(d.private&&d.documentedLinks?.length){
   const documented=node("div",undefined,"relationship-details");
