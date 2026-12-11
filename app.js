@@ -959,6 +959,28 @@ function renderVrrpTopology(root,devices,selectedId){
  root.append(panel);
 }
 
+function renderRoutingTopology(root,devices,selectedId){
+ const panel=node("article",undefined,"finding");panel.setAttribute("data-routing-topology","");
+ panel.append(osiHeading("h3","Layer 3 routing topology",[3]),node("p","Observed logical sessions, independent of LLDP. Router ID matches are candidates unless reciprocal evidence and routing context agree. BGP peer addresses are not assumed to be router IDs.","muted"));
+ const local=devices.find(d=>d.id===selectedId),peers=local?.routingPeers||[];
+ for(const protocol of ["OSPF","BGP"]){
+  const rows=peers.filter(p=>p.protocol===protocol);
+  panel.append(node("h4",protocol+" relationships"));
+  if(!rows.length){panel.append(node("p","No usable peer observations in this capture.","muted"));continue}
+  const graph=node("div",undefined,"lldp-graph"),hub=node("div",local.name||local.id,"lldp-hub"),bank=node("div",undefined,"lldp-bank");
+  for(const p of rows.slice(0,64)){
+   const candidates=protocol==="OSPF"&&p.peerRouterId?devices.filter(d=>d.id!==local.id&&(d.routingPeers||[]).some(q=>q.protocol==="OSPF"&&q.localRouterId===p.peerRouterId)):[];
+   const reciprocal=candidates.length===1&&p.localRouterId&&p.areaId!=null&&(candidates[0].routingPeers||[]).some(q=>q.protocol==="OSPF"&&q.localRouterId===p.peerRouterId&&q.peerRouterId===p.localRouterId&&q.areaId===p.areaId)&&Number.isFinite(Date.parse(local.collectedAt))&&Math.abs(Date.parse(local.collectedAt)-Date.parse(candidates[0].collectedAt))<=300000;
+   const tile=node("div",undefined,"lldp-tile");
+   tile.append(node("strong",p.peerRouterId||p.peerIp||"Unknown peer"),node("small",(p.state||"Unknown state")+(protocol==="BGP"?" · Remote AS "+(p.remoteAs??"Unknown"):" · Area "+(p.areaId??"Unknown"))),node("small",p.interface||"Interface unknown"),node("small",reciprocal?"Reciprocal router-ID and area observations · "+(candidates[0].name||candidates[0].id)+" · routing domain unverified":candidates.length===1?"Candidate device: "+(candidates[0].name||candidates[0].id):candidates.length>1?"Ambiguous router ID match":"Remote device identity unverified"));
+   bank.append(tile);
+  }
+  graph.append(hub,bank);panel.append(graph);
+  if(rows.length>64)panel.append(node("p","First 64 observations shown; full peer list remains in the table.","muted"));
+ }
+ root.append(panel);
+}
+
 function renderRoutingPeers(root,d){
  const panel=node("article",undefined,"finding");
  panel.append(osiHeading("h3","Observed routing relationships",[3]),node("p","Routing sessions are logical evidence, not physical links or proof of forwarding. Missing records are not proof of protocol failure.","muted"));
@@ -1123,7 +1145,7 @@ function render(d){
  $("management").replaceChildren(extra);
  const paths=$("paths");paths.replaceChildren();
  if(d.private)renderProtocolCoverage(paths,d);
- if(activeMode==="enterprise"){renderVlanInventory(paths,d);renderVrrpGroups(paths,d);renderRoutingPeers(paths,d);renderVrrpTopology(paths,dataset.devices,d.id);}
+ if(activeMode==="enterprise"){renderVlanInventory(paths,d);renderVrrpGroups(paths,d);renderRoutingPeers(paths,d);renderVrrpTopology(paths,dataset.devices,d.id);renderRoutingTopology(paths,dataset.devices,d.id);}
  if(d.private)renderCollectedRelationships(paths,d);
  if(d.private&&d.documentedLinks?.length){
   const documented=node("div",undefined,"relationship-details");
