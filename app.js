@@ -959,6 +959,25 @@ function renderVrrpTopology(root,devices,selectedId){
  root.append(panel);
 }
 
+function renderRoutingPeers(root,d){
+ const panel=node("article",undefined,"finding");
+ panel.append(osiHeading("h3","Observed routing relationships",[3]),node("p","Routing sessions are logical evidence, not physical links or proof of forwarding. Missing records are not proof of protocol failure.","muted"));
+ const peers=Array.isArray(d.routingPeers)?d.routingPeers:[];
+ for(const protocol of ["OSPF","BGP"]){
+  const rows=peers.filter(p=>p.protocol===protocol);
+  panel.append(node("h4",protocol+" peers"));
+  if(!rows.length){panel.append(node("p",d.relationshipStatus?.[protocol.toLowerCase()]==="valid_empty"?"No peers reported.":"Peer evidence unavailable or incomplete.","muted"));continue}
+  const columns=protocol==="OSPF"?[["Router ID","peerRouterId"],["Peer IP","peerIp"],["Interface","interface"],["Area","areaId"],["Process","processId"],["State","state"],["Priority","priority"]]:[["Peer IP","peerIp"],["Local AS","localAs"],["Remote AS","remoteAs"],["State","state"],["Received prefixes","prefixesReceived"],["Session age","sessionAge"]];
+  const search=node("input");search.type="search";search.placeholder="Filter "+protocol+" peers";search.setAttribute("aria-label",search.placeholder);
+  const wrap=node("div",undefined,"ci-table-scroll"),table=node("table",undefined,"alarm-table"),head=node("thead"),header=node("tr"),body=node("tbody");
+  for(const [label] of columns){const th=node("th",label);th.scope="col";header.append(th)}head.append(header);table.append(head,body);wrap.append(table);
+  const count=node("p",undefined,"muted");
+  function refresh(){const q=search.value.trim().toLowerCase(),visible=rows.filter(r=>columns.some(([,k])=>String(r[k]??"").toLowerCase().includes(q)));body.replaceChildren();for(const r of visible){const tr=node("tr");for(const [,k] of columns)tr.append(node("td",String(r[k]??"Unknown")));body.append(tr)}count.textContent=visible.length+" of "+rows.length+" observed peers"}
+  search.addEventListener("input",refresh);refresh();panel.append(search,count,wrap);
+ }
+ root.append(panel);
+}
+
 function renderVrrpGroups(root,d){
  const panel=node("article",undefined,"finding");
  panel.append(osiHeading("h3","Observed VRRP groups",[3]),node("p","Logical gateway redundancy only. A virtual IP or reported master address does not establish a physical neighbor.","muted"));
@@ -999,7 +1018,7 @@ function renderProtocolCoverage(root,d){
  panel.append(node("h3","Protocol evidence coverage"));
  const labels={parsed:"Collected",valid_empty:"Collected · no entries",not_collected:"Not collected",missing:"Missing",collection_failed:"Collection failed",cli_error:"CLI error",incomplete:"Partial evidence",unparsed:"Unparsed",unknown:"Unknown",not_configured:"Not configured",reported_groups:"Groups reported · peer details unavailable"};
  const values=node("div",undefined,"finding-values");
- for(const [label,key] of [["LLDP","lldp"],["LACP","lacp"],["STP","stp"],["M-LAG","mlag"],["VLAN","vlan"],["VRRP","vrrp"]])values.append(metric(label,labels[s[key]]||"Unknown"));
+ for(const [label,key] of [["LLDP","lldp"],["LACP","lacp"],["STP","stp"],["M-LAG","mlag"],["VLAN","vlan"],["VRRP","vrrp"],["OSPF","ospf"],["BGP","bgp"]])values.append(metric(label,labels[s[key]]||"Unknown"));
  panel.append(values);
  if(Number.isInteger(s.mlagGroupCount))panel.append(node("p","Reported M-LAG groups: "+s.mlagGroupCount,"muted"));
  if(d.stpDomains?.length){
@@ -1104,7 +1123,7 @@ function render(d){
  $("management").replaceChildren(extra);
  const paths=$("paths");paths.replaceChildren();
  if(d.private)renderProtocolCoverage(paths,d);
- if(activeMode==="enterprise"){renderVlanInventory(paths,d);renderVrrpGroups(paths,d);renderVrrpTopology(paths,dataset.devices,d.id);}
+ if(activeMode==="enterprise"){renderVlanInventory(paths,d);renderVrrpGroups(paths,d);renderRoutingPeers(paths,d);renderVrrpTopology(paths,dataset.devices,d.id);}
  if(d.private)renderCollectedRelationships(paths,d);
  if(d.private&&d.documentedLinks?.length){
   const documented=node("div",undefined,"relationship-details");
