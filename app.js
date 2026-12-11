@@ -859,7 +859,7 @@ function renderSharedNetworkTopology(){
  const root=$("network-topology");if(!root||!globalThis.NetAssureTopology)return;
  const operational=activeMode==="private";
  if(operational){root.replaceChildren();return}
- const devices=(dataset?.devices||[]).map(d=>({id:d.id,name:d.name,collectedAt:d.collectedAt,ports:d.ports.map(p=>p.name),neighbors:(d.neighbors||[]).filter(n=>String(n.protocol).toUpperCase()==="LLDP").map(n=>({interface:n.local,device:n.name,port:n.remote}))}));
+ const devices=(dataset?.devices||[]).map(d=>({...(activeMode==="enterprise"?d:{}),id:d.id,name:d.name,collectedAt:d.collectedAt,ports:d.ports.map(p=>p.name),neighbors:(d.neighbors||[]).filter(n=>String(n.protocol).toUpperCase()==="LLDP").map(n=>({interface:n.local,device:n.name,port:n.remote}))}));
  if(!devices.length){root.replaceChildren(node("p","No captured topology evidence available.","muted"));return}
  NetAssureTopology.render(root,devices,id=>{const d=dataset?.devices.find(x=>x.id===id);if(d){$("device").value=id;render(d)}});
 }
