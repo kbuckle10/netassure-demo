@@ -30,7 +30,7 @@ export function validateProjection(data){
     if(!list(d.vlanInventory,8192))fail();
     const count=v=>v===null||Number.isSafeInteger(v)&&v>=0&&v<=65535;
     for(const r of d.vlanInventory){
-     if(!exact(r,"vlanId,name,activePorts,totalPorts,virtualRouter,stpReported,vrrpReported")||!Number.isSafeInteger(r.vlanId)||r.vlanId<1||r.vlanId>4094||!str(r.name)||!r.name||!str(r.virtualRouter)||!count(r.activePorts)||!count(r.totalPorts)||r.activePorts!==null&&r.totalPorts!==null&&r.activePorts>r.totalPorts||![true,false,null].includes(r.stpReported)||![true,false,null].includes(r.vrrpReported))fail();
+     if(!exact(r,"vlanId,name,activePorts,totalPorts,virtualRouter,stpReported,vrrpReported")||!Number.isSafeInteger(r.vlanId)||r.vlanId<1||(r.vlanId>4094&&!(r.vlanId===4095&&typeof r.name==='string'&&r.name.toLowerCase()==='mgmt'))||!str(r.name)||!r.name||!str(r.virtualRouter)||!count(r.activePorts)||!count(r.totalPorts)||r.activePorts!==null&&r.totalPorts!==null&&r.activePorts>r.totalPorts||![true,false,null].includes(r.stpReported)||![true,false,null].includes(r.vrrpReported))fail();
     }
    }
     const ip=v=>{if(v===null)return true;if(typeof v!=="string"||v.length>45)return false;if(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(v))return v.split(".").every(x=>Number(x)<=255&&String(Number(x))===x);if(!/^[0-9a-fA-F:]+$/.test(v)||!v.includes(":"))return false;const parts=v.split("::");if(parts.length>2)return false;const groups=parts.flatMap(x=>x?x.split(":"):[]);return groups.every(x=>/^[0-9a-fA-F]{1,4}$/.test(x))&&(parts.length===2?groups.length<8:groups.length===8)};
