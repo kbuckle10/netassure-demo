@@ -22,3 +22,20 @@ test("logical relationships without LLDP",()=>{
  assert.deepEqual(m.edges.map(e=>e.protocol),["VRRP","BGP"]);
  assert.ok(m.edges.every(e=>!e.reciprocal));
 });
+
+const a={id:"A",name:"A",collectedAt:"2026-01-01T00:00:00Z",ports:["p1"],neighbors:[{device:"B",interface:"p1",port:"p2"}]};
+const b={id:"B",name:"B",collectedAt:a.collectedAt,ports:["p2"],neighbors:[{device:"A",interface:"p2",port:"p1"}]};
+const graph=globalThis.NetAssureTopology.graph;
+test("reciprocal LLDP deduplication",()=>{
+ const m=graph([a,b]);assert.equal(m.edges.length,1);assert.equal(m.edges[0].reciprocal,true);
+});
+test("stale capture not reciprocal",()=>{
+ const m=graph([a,{...b,collectedAt:"2026-01-01T00:06:00Z"}]);assert.ok(m.edges.every(e=>!e.reciprocal));
+});
+test("ambiguous peer identity",()=>{
+ const m=graph([a,b,{...b,id:"C"}]);assert.ok(m.edges.some(e=>e.state==="Ambiguous identity"));
+});
+test("all seven logical protocols without LLDP",()=>{
+ const m=graph([{...a,neighbors:[],aggregates:[{name:"LAG1",members:[{port:"p1"}]}],vlanInventory:[{vlanId:10,name:"test"}],stpDomains:[{name:"s"}],relationshipStatus:{mlag:"reported_groups"},vrrpGroups:[{vrid:1}],routingPeers:[{protocol:"OSPF",peerRouterId:"192.0.2.1"},{protocol:"BGP",peerIp:"192.0.2.2"}]}]);
+ assert.equal(new Set(m.edges.map(e=>e.protocol)).size,7);assert.ok(m.edges.every(e=>!e.reciprocal));
+});
