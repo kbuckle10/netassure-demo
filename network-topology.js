@@ -48,6 +48,16 @@ function graph(devices){
  }
  return {nodes:[...nodes.values()],edges};
 }
+function bundles(edges){
+ const groups=new Map();
+ for(const e of edges){
+  if(e.protocol!=="LLDP"||!e.aggregateEvidence)continue;
+  const key=JSON.stringify([e.from,e.to,e.aggregateEvidence.name]);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(e);
+ }
+ return [...groups.values()].filter(g=>new Set(g.map(e=>norm(e.local))).size>1);
+}
 function render(root,devices,openDevice){
  const model=graph(devices),el=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x};
  const info=el("p","Unified topology · physical LLDP and local logical protocol evidence. Logical nodes are not confirmed remote devices; forwarding and service impact remain unverified.","muted");
@@ -71,11 +81,23 @@ function render(root,devices,openDevice){
   function inspect(e){detail.replaceChildren(el("strong",e.from+" · "+(e.local||"?")+" → "+(model.nodes.find(n=>n.id===e.to)?.label||e.to)+" · "+(e.remote||"?")),el("p",e.protocol+" · "+e.state),el("p",e.aggregateEvidence?"Local "+e.aggregateEvidence.name+" · "+e.aggregateEvidence.selection+" · selected capacity "+(e.aggregateEvidence.selectedKnownMbps===null?"unknown":e.aggregateEvidence.selectedKnownMbps+" Mbps"+(e.aggregateEvidence.selectedCapacityComplete?"":" (partial evidence)"))+"; remote aggregate unverified":"No unique local aggregate association","muted"),el("p","Capture: "+(e.capture||"Unknown")+" · Peer: "+(e.peerCapture||"Unknown"),"muted"));detail.classList.add("topology-selected")}
   const pairCounts=new Map();
   for(const e of edges.filter(e=>ids.has(e.from)&&ids.has(e.to))){const a=positions.get(e.from),b=positions.get(e.to),key=[e.from,e.to].sort().join("|"),n=pairCounts.get(key)||0;pairCounts.set(key,n+1);const offset=n%2===0?12+n*5:-12-n*5;const path=shape("path",{d:"M"+a[0]+" "+a[1]+" Q"+((a[0]+b[0])/2+offset)+" "+((a[1]+b[1])/2+offset)+" "+b[0]+" "+b[1],class:"topology-edge "+(e.reciprocal?"reciprocal":"unresolved")+(e.aggregateEvidence?" aggregate-member":""),"stroke-dasharray":e.protocol==="LLDP"?"none":"5 4",fill:"none"});if(e.aggregateEvidence){const title=document.createElementNS(ns,"title");title.textContent=e.aggregateEvidence.name+" · "+e.local+" · "+e.aggregateEvidence.selection+" · local membership only";path.append(title)}path.addEventListener("click",()=>inspect(e))}
+  const bundleOffsets=new Map();
+  for(const group of bundles(edges.filter(e=>ids.has(e.from)&&ids.has(e.to)))){
+   const first=group[0], a=positions.get(first.from),b=positions.get(first.to),ev=first.aggregateEvidence;
+   const key=JSON.stringify([first.from,first.to]),index=bundleOffsets.get(key)||0;bundleOffsets.set(key,index+1);
+   const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2+index*32;
+   const count=new Set(group.map(e=>norm(e.local))).size;
+   const label=ev.name+" · "+count+" links"+(ev.selectedKnownMbps!==null?" · "+(ev.selectedCapacityComplete?"":"≥")+ev.selectedKnownMbps/1000+" Gbps":"");
+   const width=Math.min(210,Math.max(100,label.length*6.8+16));
+   const badge=shape("rect",{x:x-width/2,y:y-13,width,height:26,rx:6,class:"topology-bundle"});
+   const title=shape("text",{x,y:y+4,"text-anchor":"middle",class:"topology-bundle-label"},label.length>31?label.slice(0,30)+"…":label);
+   for(const item of [badge,title])item.addEventListener("click",()=>{detail.replaceChildren(el("strong","Local "+ev.name+" · "+count+" observed physical links"),el("p",label+"; capacity is for the local aggregate, not necessarily this endpoint. Remote membership unverified."),...group.map(e=>el("p",e.local+" ↔ "+e.remote+" · "+e.aggregateEvidence.selection)));detail.classList.add("topology-selected")});
+  }
   for(const n of nodes){const [x,y]=positions.get(n.id);const box=shape("rect",{x:x-90,y:y-21,width:180,height:42,rx:6,class:"topology-node "+(n.captured?"captured":n.logical?"logical":"discovered")});const label=shape("text",{x,y:y+4,"text-anchor":"middle",class:"topology-label"},n.label.length>24?n.label.slice(0,23)+"…":n.label);for(const t of [box,label])t.addEventListener("click",()=>{detail.replaceChildren(el("strong",n.label),el("p",n.captured?"Collected NE":n.logical?n.protocol+" logical evidence; not a physical device":"Discovered endpoint; not independently collected"));if(n.captured){const b=el("button","Open device");b.type="button";b.addEventListener("click",()=>openDevice(n.id));detail.append(b)}detail.classList.add("topology-selected")})}
   table.replaceChildren(...edges.slice(0,200).map(e=>{const b=el("button",e.from+" "+(e.local||"?")+" ↔ "+(model.nodes.find(n=>n.id===e.to)?.label||e.to)+" "+(e.remote||"?")+" · "+e.protocol+" · "+e.state+(e.aggregateEvidence?" · Local "+e.aggregateEvidence.name+" ("+e.aggregateEvidence.selection+")":""));b.type="button";b.addEventListener("click",()=>inspect(e));return b}));
   if(model.nodes.length>100||edges.length>200)table.append(el("p","Display bounded to 100 nodes and 200 relationship controls; use filters.","muted"));
  }
  filter.addEventListener("change",draw);zoom.addEventListener("input",draw);root.replaceChildren(info,tools,viewport,detail,table);draw();
 }
-global.NetAssureTopology={graph,render};
+global.NetAssureTopology={graph,render,bundles};
 })(globalThis);
