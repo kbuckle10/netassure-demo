@@ -39,3 +39,19 @@ test("all seven logical protocols without LLDP",()=>{
  const m=graph([{...a,neighbors:[],aggregates:[{name:"LAG1",members:[{port:"p1"}]}],vlanInventory:[{vlanId:10,name:"test"}],stpDomains:[{name:"s"}],relationshipStatus:{mlag:"reported_groups"},vrrpGroups:[{vrid:1}],routingPeers:[{protocol:"OSPF",peerRouterId:"192.0.2.1"},{protocol:"BGP",peerIp:"192.0.2.2"}]}]);
  assert.equal(new Set(m.edges.map(e=>e.protocol)).size,7);assert.ok(m.edges.every(e=>!e.reciprocal));
 });
+
+test("reserved management VLAN inventory",()=>{
+ const f=fixture(6), row={vlanId:4095,name:"Mgmt",activePorts:null,totalPorts:null,virtualRouter:null,stpReported:null,vrrpReported:null};
+ f.devices[0].vlanInventory=[row];assert.equal(validateProjection(f).schemaVersion,6);
+ for(const [id,name] of [[4095,"Other"],[4096,"Mgmt"],[0,"Mgmt"]]){
+  f.devices[0].vlanInventory=[{...row,vlanId:id,name}];assert.throws(()=>validateProjection(f));
+ }
+});
+test("same chassis retains parallel LLDP observations",()=>{
+ const m=graph([{...a,neighbors:[{device:"B",chassis:"00:11:22:33:44:55",interface:"p1",port:"p2"},{device:"B",chassis:"00:11:22:33:44:55",interface:"p3",port:"p4"}]}]);
+ assert.equal(m.nodes.length,2);assert.equal(m.edges.length,2);assert.equal(m.edges[0].to,m.edges[1].to);
+});
+test("conflicting chassis names are not merged",()=>{
+ const m=graph([{...a,neighbors:[{device:"B",chassis:"00:11:22:33:44:55",interface:"p1",port:"p2"},{device:"C",chassis:"00:11:22:33:44:55",interface:"p3",port:"p4"}]}]);
+ assert.equal(m.nodes.length,3);assert.ok(m.edges[0].to!==m.edges[1].to);
+});
