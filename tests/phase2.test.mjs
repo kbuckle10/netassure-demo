@@ -67,6 +67,6 @@ for(const [key,value] of [["rpm",-1],["rpm",1.5],["reportedState","arbitrary tex
  test("v7 rejects invalid hardware "+key+" "+value,()=>{const f=hardwareFixture();f.devices[0].hardware[0][key]=value;assert.throws(()=>validateProjection(f))});
 }
 test("truncated LLDP chassis stays separate",()=>{
- const neighbors=["p1","p3"].map(interface=>({device:"B",chassis:"00:11:22:33:44:55",truncated:true,interface,port:interface}));
+ const neighbors=["p1","p3"].map(portName=>({device:"B",chassis:"00:11:22:33:44:55",truncated:true,interface:portName,port:portName}));
  const m=graph([{...a,neighbors}]);assert.equal(m.nodes.length,3);
 });
