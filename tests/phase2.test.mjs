@@ -12,7 +12,7 @@ function fixture(version){
  if(version>=6){d.routingPeers=[{protocol:"BGP",peerIp:"192.0.2.2",peerRouterId:null,localRouterId:null,interface:null,state:"Established",areaId:null,sessionAge:null,processId:null,priority:null,localAs:65001,remoteAs:65002,prefixesReceived:0,enabled:null}];Object.assign(d.relationshipStatus,{ospf:null,bgp:null})}
  return {schemaVersion:version,classification:"FICTIONAL_ENTERPRISE_TEST",devices:[d]};
 }
-for(let i=1;i<=6;i++)test("schema v"+i,()=>assert.equal(validateProjection(fixture(i)).schemaVersion,i));
+for(let i=1;i<=7;i++)test("schema v"+i,()=>assert.equal(validateProjection(fixture(i)).schemaVersion,i));
 for(const [name,key,value] of [["bad IP","peerIp","999.1.1.1"],["bad AS","remoteAs",4294967296],["negative prefixes","prefixesReceived",-1],["extra credential","password","fictional"]]){
  test(name,()=>{const f=fixture(6);f.devices[0].routingPeers[0][key]=value;assert.throws(()=>validateProjection(f))});
 }
@@ -54,4 +54,19 @@ test("same chassis retains parallel LLDP observations",()=>{
 test("conflicting chassis names are not merged",()=>{
  const m=graph([{...a,neighbors:[{device:"B",chassis:"00:11:22:33:44:55",interface:"p1",port:"p2"},{device:"C",chassis:"00:11:22:33:44:55",interface:"p3",port:"p4"}]}]);
  assert.equal(m.nodes.length,3);assert.ok(m.edges[0].to!==m.edges[1].to);
+});
+
+function hardwareFixture(){
+ const f=fixture(7),d=f.devices[0];
+ d.hardware=[{name:"Fan 1",state:"NORMAL",speedPercent:null,watts:null,voltageV:null,currentA:null,ratedWatts:null,running:true,rpm:3000,reportedState:"normal"}];
+ d.sensors=[{name:"Switch",health:"UNKNOWN",celsius:35.25,warning:null,critical:null,reportedNormalMaxC:60,reportedMaxC:70}];
+ return f;
+}
+test("schema v7 hardware evidence",()=>assert.deepEqual(validateProjection(hardwareFixture()),hardwareFixture()));
+for(const [key,value] of [["rpm",-1],["rpm",1.5],["reportedState","arbitrary text"],["password","fictional"]]){
+ test("v7 rejects invalid hardware "+key+" "+value,()=>{const f=hardwareFixture();f.devices[0].hardware[0][key]=value;assert.throws(()=>validateProjection(f))});
+}
+test("truncated LLDP chassis stays separate",()=>{
+ const neighbors=["p1","p3"].map(interface=>({device:"B",chassis:"00:11:22:33:44:55",truncated:true,interface,port:interface}));
+ const m=graph([{...a,neighbors}]);assert.equal(m.nodes.length,3);
 });
