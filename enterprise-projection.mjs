@@ -5,22 +5,22 @@ export function validateProjection(data){
  const num=v=>v===null||typeof v==="number"&&Number.isFinite(v);
  const list=(v,n)=>Array.isArray(v)&&v.length<=n;
  const fail=()=>{throw Error("Unsupported enterprise projection")};
- if(!exact(data,"schemaVersion,classification,devices")||![1,2,3,4,5,6].includes(data.schemaVersion)||!["ENTERPRISE_OPERATIONAL_PROJECTION","FICTIONAL_ENTERPRISE_TEST"].includes(data.classification)||!list(data.devices,64)||!data.devices.length)fail();
+ if(!exact(data,"schemaVersion,classification,devices")||![1,2,3,4,5,6,7].includes(data.schemaVersion)||!["ENTERPRISE_OPERATIONAL_PROJECTION","FICTIONAL_ENTERPRISE_TEST"].includes(data.classification)||!list(data.devices,64)||!data.devices.length)fail();
  const ids=new Set();
  for(const d of data.devices){
-  if(!exact(d,"id,name,model,collectedAt,verdict,cpu,memory,storage,alarmsComplete,ports,neighbors,alarms"+(data.schemaVersion>=2?",hardware,sensors,aggregates,topology,unresolvedCount,cpuProcesses"+(data.schemaVersion>=3?",stpDomains,relationshipStatus"+(data.schemaVersion>=4?",vlanInventory"+(data.schemaVersion>=5?",vrrpGroups"+(data.schemaVersion===6?",routingPeers":""):""):""):""):""))||!str(d.id,64)||!d.id||ids.has(d.id.toLowerCase())||!str(d.name)||!str(d.model)||!str(d.verdict,32)||!str(d.collectedAt,40)||!Number.isFinite(Date.parse(d.collectedAt))||!/(Z|[+-]\d\d:\d\d)$/.test(d.collectedAt)||![d.cpu,d.memory,d.storage].every(num)||typeof d.alarmsComplete!=="boolean"||!list(d.ports,1024)||!list(d.neighbors,2048)||!list(d.alarms,4096))fail();
+  if(!exact(d,"id,name,model,collectedAt,verdict,cpu,memory,storage,alarmsComplete,ports,neighbors,alarms"+(data.schemaVersion>=2?",hardware,sensors,aggregates,topology,unresolvedCount,cpuProcesses"+(data.schemaVersion>=3?",stpDomains,relationshipStatus"+(data.schemaVersion>=4?",vlanInventory"+(data.schemaVersion>=5?",vrrpGroups"+(data.schemaVersion>=6?",routingPeers":""):""):""):""):""))||!str(d.id,64)||!d.id||ids.has(d.id.toLowerCase())||!str(d.name)||!str(d.model)||!str(d.verdict,32)||!str(d.collectedAt,40)||!Number.isFinite(Date.parse(d.collectedAt))||!/(Z|[+-]\d\d:\d\d)$/.test(d.collectedAt)||![d.cpu,d.memory,d.storage].every(num)||typeof d.alarmsComplete!=="boolean"||!list(d.ports,1024)||!list(d.neighbors,2048)||!list(d.alarms,4096))fail();
   if(data.schemaVersion>=2){
    const shape=(o,t,n=[],b=[])=>exact(o,[...t,...n,...b].join(","))&&t.every(k=>str(o[k]))&&n.every(k=>num(o[k]))&&b.every(k=>typeof o[k]==="boolean");
    if(!Number.isSafeInteger(d.unresolvedCount)||d.unresolvedCount<0||!list(d.hardware,256)||!list(d.sensors,256)||!list(d.aggregates,256)||!list(d.cpuProcesses,512))fail();
-   for(const h of d.hardware)if(!shape(h,["name","state"],["speedPercent","watts","voltageV","currentA","ratedWatts"],["running"])||!h.name)fail();
-   for(const t of d.sensors)if(!shape(t,["name","health"],["celsius","warning","critical"])||!t.name||!Number.isFinite(t.celsius))fail();
+   for(const h of d.hardware)if(!shape(h,["name","state",...(data.schemaVersion>=7?["reportedState"]:[])],["speedPercent","watts","voltageV","currentA","ratedWatts",...(data.schemaVersion>=7?["rpm"]:[])],["running"])||!h.name||data.schemaVersion>=7&&(h.rpm!==null&&(!Number.isSafeInteger(h.rpm)||h.rpm<0)||![null,"normal","supply","ok","fault","abnormal","failed","notsupply","off","empty","unknown"].includes(h.reportedState)))fail();
+   for(const t of d.sensors)if(!shape(t,["name","health"],["celsius","warning","critical",...(data.schemaVersion>=7?["reportedNormalMaxC","reportedMaxC"]:[])])||!t.name||!Number.isFinite(t.celsius))fail();
    for(const c of d.cpuProcesses)if(!shape(c,["process"],["fiveSecondPercent","oneMinutePercent","peakPercent"])||!c.process)fail();
    for(const g of d.aggregates){
     if(!exact(g,"name,mode,selectedKnownMbps,selectedCapacityComplete,memberInventoryComplete,members")||!str(g.name)||!g.name||!str(g.mode)||!num(g.selectedKnownMbps)||typeof g.selectedCapacityComplete!=="boolean"||typeof g.memberInventoryComplete!=="boolean"||!list(g.members,1024))fail();
     for(const m of g.members)if(!shape(m,["port","selection","physical"],["capacityMbps"],["configured"])||!m.port)fail();
    }
    if(data.schemaVersion>=3){
-    if(!list(d.stpDomains,256)||!shape(d.relationshipStatus,["stp","mlag","lldp","lacp",...(data.schemaVersion>=4?["vlan"]:[]),...(data.schemaVersion>=5?["vrrp"]:[]),...(data.schemaVersion===6?["ospf","bgp"]:[])],["mlagGroupCount"]))fail();
+    if(!list(d.stpDomains,256)||!shape(d.relationshipStatus,["stp","mlag","lldp","lacp",...(data.schemaVersion>=4?["vlan"]:[]),...(data.schemaVersion>=5?["vrrp"]:[]),...(data.schemaVersion>=6?["ospf","bgp"]:[])],["mlagGroupCount"]))fail();
     if(d.relationshipStatus.mlagGroupCount!==null&&(!Number.isSafeInteger(d.relationshipStatus.mlagGroupCount)||d.relationshipStatus.mlagGroupCount<0))fail();
     for(const r of d.stpDomains){
      if(!exact(r,"name,bridgeId,rootBridge,rootPort,tag,portCount,rootCost,enabled")||!r.name||!["name","bridgeId","rootBridge","rootPort"].every(k=>str(r[k]))||!["tag","portCount","rootCost"].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0)||![true,false,null].includes(r.enabled))fail();
@@ -41,7 +41,7 @@ export function validateProjection(data){
      if(!exact(r,"scope,state,virtualIp,masterIp,masterMac,vrid,priority,enabled")||!str(r.scope)||!r.scope||!Number.isSafeInteger(r.vrid)||r.vrid<1||r.vrid>255||![null,"master","backup","init"].includes(r.state)||r.priority!==null&&(!Number.isSafeInteger(r.priority)||r.priority<0||r.priority>255)||!ip(r.virtualIp)||!ip(r.masterIp)||r.masterMac!==null&&(typeof r.masterMac!=="string"||! /^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/.test(r.masterMac))||![true,false,null].includes(r.enabled))fail();
     }
    }
-   if(data.schemaVersion===6){
+   if(data.schemaVersion>=6){
     if(!list(d.routingPeers,8192))fail();
     const boundedInt=(v,min,max)=>v===null||Number.isSafeInteger(v)&&v>=min&&v<=max;
     for(const r of d.routingPeers){
